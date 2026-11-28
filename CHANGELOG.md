@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.2.0] — 2026-11-28
+
+### Added
+- **`bffrm_field_active`** filter (`true`, `$field`, `$post`, `$config`), read
+  through `Validator::field_active()`. Only an explicit `false` switches a
+  field off for the submission. An inactive field is skipped by validation
+  before the required check and before `bffrm_validate_field`, and is left out
+  of the stored payload, so nothing posted for it is stored, passed to
+  `bffrm_submission_payload` or `bffrm_submission_created`, or e-mailed. An
+  inactive field with the id `email` is not the submission's address. With
+  no callback on the filter every field takes part, as before.
+- **`bffrm_field_wrapper_attributes`** filter (`$attributes`, `$field`,
+  `$config`, `$form_id`) for each field's wrapper element. Attribute names are
+  reduced to lower-case letters, digits, `-`, `_` and `:`; names starting with
+  `on` and values that are not strings or numbers are dropped; every value is
+  escaped. Without a callback the markup is unchanged.
+- **`bffrm_validate_form_config`** filter (`[]`, `$config`) when a form is
+  saved under Tools > BlueFairy Forms: a list of reasons refuses the save and
+  is shown to the admin.
+- **`show_if`** in `schema/form.v1.json`: one condition, or `match` (`all` or
+  `any`) with a list of `conditions`; operators `equals`, `not_equals`, `in`,
+  `filled` and `empty`. BlueFairy Forms itself ignores the rule.
+
+### Changed
+- When a form cannot be saved (invalid JSON or a refused config), the editor
+  shows what was typed, with the title and slug, instead of the stored or
+  starter config.
+
 ## [1.1.10] — 2026-10-04
 
 ### Fixed

@@ -59,6 +59,14 @@ plugin and needs it to stay active.
 - **F9** — Encryption at rest (libsodium XSalsa20-Poly1305), with key rotation
 - **F10** — File uploads with MIME validation and a private upload directory
 - **F12** — CAPTCHA: reCAPTCHA v3, hCaptcha, Cloudflare Turnstile
+- **F13** — Conditional fields (Forms Pro 1.3.0, needs this plugin 1.2.0): a per-field `show_if` rule
+
+## Hooks for add-ons (1.2.0)
+
+- `bffrm_field_active` — return `false` to leave a field out of this submission: it is not required, it is not validated, and nothing posted for it is stored, e-mailed or passed to `bffrm_submission_payload` / `bffrm_submission_created`. An inactive `email` field is not the submission's address.
+- `bffrm_field_wrapper_attributes` — attributes of each field's wrapper `div`; names are reduced to `[a-z0-9_:-]`, `on…` names and non-scalar values are dropped, values are escaped.
+- `bffrm_validate_form_config` — a list of reasons refuses a save under Tools > BlueFairy Forms; the editor keeps what was typed.
+- `schema/form.v1.json` describes `show_if`; this plugin does not evaluate it.
 
 ## Pro (planned)
 
@@ -66,11 +74,8 @@ Genuinely unbuilt. Half of the previous list under this heading had already
 shipped, which made the heading useless for telling the two apart — and three
 of these were being advertised on the settings page as though they existed.
 
-- Conditional logic at the FIELD level — show/hide fields on another field's
-  value. Note the notification side of this already ships as `notify_if`, so
-  the config vocabulary exists.
 - Multi-step forms
 - Email integrations (Mailchimp, etc.)
-- REST API endpoint — no `register_rest_route` call exists today
+- REST API for forms and submissions (the only route today is the token refresh, `bffrm/v1/tokens/{id}`)
 - Drag-and-drop React form builder
 - Payment integration

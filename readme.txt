@@ -5,7 +5,7 @@ Tags: forms, contact form, form builder, spam protection, GDPR
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.1.10
+Stable tag: 1.2.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,11 @@ The address that connected to your server. Forwarding headers are written by who
 
 == Changelog ==
 
+= 1.2.0 =
+* New: hooks that let an add-on show or hide a form's fields depending on the visitor's other answers (used by BlueFairy Forms Pro 1.3.0 for conditional fields). A field an add-on hides is not required, and nothing sent for it is stored, e-mailed or passed on. Without such an add-on every field works exactly as before.
+* New: the form schema (`schema/form.v1.json`) describes the `show_if` field rule.
+* Improved: when a form cannot be saved (invalid JSON, or a rule an add-on refuses), the editor keeps what you typed and lists the reasons, instead of going back to the saved version.
+
 = 1.1.10 =
 * Fix: with BlueFairy Forms Pro 1.0.6 or earlier active, the Trusted Proxies setting (new in 1.1.9) was not saved: that version of Pro kept the old stored value. It saves now, whichever Forms Pro is active.
 * Fix: the audit log (and the refused-submissions list) was pruned a few hours early or late on a database whose time zone is not UTC. The 90-day cutoff now uses the database's own clock.
@@ -156,6 +161,9 @@ The address that connected to your server. Forwarding headers are written by who
 * Multisite: per-site tables via wp_initialize_site.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Adds the hooks BlueFairy Forms Pro 1.3.0 needs for conditional fields. Nothing changes on a site without Forms Pro 1.3.0. If you use Forms Pro, update this plugin first.
 
 = 1.1.10 =
 The Trusted Proxies setting now saves when BlueFairy Forms Pro 1.0.6 or earlier is active. Needed only if your site sits behind a proxy or load balancer other than Cloudflare.

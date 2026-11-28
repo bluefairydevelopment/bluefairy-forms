@@ -106,6 +106,14 @@ add_filter( 'bffrm_cloudflare_ranges', fn( array $ranges ) => $ranges );
 add_filter( 'bffrm_notification_headers', fn( array $headers, array $form, array $submission ) => $headers, 10, 3 );
 
 add_filter( 'bffrm_submission_display_payload', fn( array $payload, array $submission ) => $payload, 10, 2 );
+
+// 1.2.0 — fields an add-on shows or hides per submission (Forms Pro's conditional fields).
+// Return false to leave a field out: it is not required, and nothing posted for it is stored or sent.
+add_filter( 'bffrm_field_active', fn( bool $active, array $field, array $post, array $config ) => $active, 10, 4 );
+// Attributes of each field's wrapper element (name => value; names are reduced, values escaped):
+add_filter( 'bffrm_field_wrapper_attributes', fn( array $attributes, array $field, array $config, int $form_id ) => $attributes, 10, 4 );
+// Reasons to refuse saving a form config (one plain-text message each; empty to save):
+add_filter( 'bffrm_validate_form_config', fn( array $errors, array $config ) => $errors, 10, 2 );
 ```
 
 ## Database Tables

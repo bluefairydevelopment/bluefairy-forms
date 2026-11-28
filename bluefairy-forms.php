@@ -3,7 +3,7 @@
  * Plugin Name:       BlueFairy Forms
  * Plugin URI:        https://bluefairydevelopment.com/plugins/bluefairy-forms/
  * Description:       Zero-asset-bloat WordPress forms plugin. Gutenberg block, shortcode, GDPR-safe submissions, spam protection, and admin submissions list — no jQuery, no bloat.
- * Version:           1.1.10
+ * Version:           1.2.0
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            Blue Fairy Development
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BFFRM_VERSION', '1.1.10' );
+define( 'BFFRM_VERSION', '1.2.0' );
 
 // Schema revision. Bump when install_tables() or the migrations change; the
 // upgrade check below re-runs the installer whenever the stored value is behind.
