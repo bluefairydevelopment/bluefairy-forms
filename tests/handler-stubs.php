@@ -38,7 +38,7 @@ function wp_safe_redirect($location, $status = 302)
 
     throw new BFFRM_Test_Redirect((string) $location);
 }
-function wp_rand($min = 0, $max = 0) { return $max > 0 ? $max : 1; }
+function wp_rand($min = 0, $max = 0) { return $GLOBALS['bffrm_test_rand'] ?? ($max > 0 ? $max : 1); }
 function current_user_can($cap, ...$args) { return ! empty($GLOBALS['bffrm_test_caps'][$cap]); }
 function wp_nonce_field($action = -1, $name = '_wpnonce', $referer = true, $display = true) { echo '<input type="hidden" name="' . $name . '" value="nonce-' . $action . '">'; }
 function checked($checked, $current = true, $display = true) { $out = (string) $checked === (string) $current ? ' checked' : ''; if ($display) { echo $out; } return $out; }
