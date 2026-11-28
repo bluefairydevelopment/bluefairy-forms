@@ -1,4 +1,10 @@
 <?php
+/**
+ * Renderer class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -29,7 +35,7 @@ class Renderer {
 	 * array" (seen on the rig, 2026-10-03). Validator and SubmissionHandler
 	 * already default it to an empty list.
 	 *
-	 * @param array<mixed> $config
+	 * @param array<mixed> $config Decoded config_json.
 	 * @return array<int, array<string, mixed>>
 	 */
 	public static function fields( array $config ): array {
@@ -43,6 +49,8 @@ class Renderer {
 
 	/**
 	 * Render a form by its ID, returning the complete HTML string.
+	 *
+	 * @param int $form_id Form to render.
 	 */
 	public static function render_form( int $form_id ): string {
 		$repo = new FormRepository();
@@ -88,7 +96,7 @@ class Renderer {
 		// Use multipart/form-data when any field is of type 'file'.
 		$has_file_field = false;
 		foreach ( self::fields( $config ) as $fdef ) {
-			if ( isset( $fdef['type'] ) && $fdef['type'] === 'file' ) {
+			if ( isset( $fdef['type'] ) && 'file' === $fdef['type'] ) {
 				$has_file_field = true;
 				break;
 			}
@@ -133,7 +141,7 @@ class Renderer {
 				<input type="hidden" name="_wp_http_referer" value="<?php echo esc_url( $referer_url ); ?>">
 
 				<?php foreach ( self::fields( $config ) as $field_def ) : ?>
-					<?php self::render_field( $field_def ); ?>
+					<?php self::render_field( $field_def, $config, $form_id ); ?>
 				<?php endforeach; ?>
 
 				<?php if ( ! empty( $config['consent_text'] ) ) : ?>
@@ -164,9 +172,11 @@ class Renderer {
 	/**
 	 * Render a single form field.
 	 *
-	 * @param array<string, mixed> $field
+	 * @param array<string, mixed> $field   Field definition.
+	 * @param array<string, mixed> $config  Decoded config_json (for the wrapper filter).
+	 * @param int                  $form_id Form being rendered (for the wrapper filter).
 	 */
-	private static function render_field( array $field ): void {
+	private static function render_field( array $field, array $config, int $form_id ): void {
 		$id          = sanitize_key( (string) ( $field['id'] ?? '' ) );
 		$type        = sanitize_key( (string) ( $field['type'] ?? 'text' ) );
 		$label       = esc_html( (string) ( $field['label'] ?? '' ) );
@@ -175,14 +185,35 @@ class Renderer {
 		$req_attr    = $required ? ' required aria-required="true"' : '';
 		$field_id    = 'bffrm_field_' . $id;
 
-		echo '<div class="bffrm-field bffrm-field-' . esc_attr( $type ) . '">';
+		/**
+		 * Filter the attributes of a field's wrapper element.
+		 *
+		 * Lets an add-on mark a field up for its own script (Forms Pro's
+		 * conditional fields add data attributes). Names are reduced to
+		 * lower-case letters, digits, "-", "_" and ":"; every value is
+		 * attribute-escaped.
+		 *
+		 * @param array<string, string> $attributes Name => value. Starts with the class.
+		 * @param array<string, mixed>  $field      Field definition.
+		 * @param array<string, mixed>  $config     Decoded config_json.
+		 * @param int                   $form_id    Form being rendered.
+		 */
+		$attributes = apply_filters(
+			'bffrm_field_wrapper_attributes',
+			[ 'class' => 'bffrm-field bffrm-field-' . $type ],
+			$field,
+			$config,
+			$form_id
+		);
+
+		echo '<div' . self::attributes_html( is_array( $attributes ) ? $attributes : [] ) . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- attributes_html() escapes every name and value
 		echo '<label for="' . esc_attr( $field_id ) . '">' . esc_html( $label );
 		if ( $required ) {
 			echo '<span class="bffrm-required" aria-hidden="true"> *</span>';
 		}
 		echo '</label>';
 
-		if ( $type === 'textarea' ) {
+		if ( 'textarea' === $type ) {
 			$minlength = isset( $field['minlength'] ) ? ' minlength="' . (int) $field['minlength'] . '"' : '';
 			$maxlength = isset( $field['maxlength'] ) ? ' maxlength="' . (int) $field['maxlength'] . '"' : '';
 			echo '<textarea'
@@ -193,7 +224,7 @@ class Renderer {
 				. ( isset( $field['minlength'] ) ? ' minlength="' . (int) $field['minlength'] . '"' : '' )
 				. ( isset( $field['maxlength'] ) ? ' maxlength="' . (int) $field['maxlength'] . '"' : '' )
 				. '></textarea>';
-		} elseif ( $type === 'select' ) {
+		} elseif ( 'select' === $type ) {
 			echo '<select id="' . esc_attr( $field_id ) . '" name="' . esc_attr( $id ) . '"'
 				. ( $required ? ' required aria-required="true"' : '' ) . '>';
 			echo '<option value="">' . esc_html__( '— Select —', 'bluefairy-forms' ) . '</option>';
@@ -201,7 +232,7 @@ class Renderer {
 				echo '<option value="' . esc_attr( (string) $opt ) . '">' . esc_html( (string) $opt ) . '</option>';
 			}
 			echo '</select>';
-		} elseif ( $type === 'radio' ) {
+		} elseif ( 'radio' === $type ) {
 			foreach ( (array) ( $field['options'] ?? [] ) as $i => $opt ) {
 				$radio_id = $field_id . '_' . (int) $i;
 				echo '<label class="bffrm-radio-label">';
@@ -210,13 +241,13 @@ class Renderer {
 				echo ' ' . esc_html( (string) $opt );
 				echo '</label>';
 			}
-		} elseif ( $type === 'checkbox' ) {
+		} elseif ( 'checkbox' === $type ) {
 			echo '<label class="bffrm-checkbox-label">';
 			echo '<input type="checkbox" id="' . esc_attr( $field_id ) . '" name="' . esc_attr( $id ) . '" value="1"'
 				. ( $required ? ' required aria-required="true"' : '' ) . '>';
 			echo ' ' . esc_html( $label );
 			echo '</label>';
-		} elseif ( $type === 'file' ) {
+		} elseif ( 'file' === $type ) {
 			$accept = ! empty( $field['accept'] ) ? ' accept="' . esc_attr( (string) $field['accept'] ) . '"' : '';
 			echo '<input type="file" id="' . esc_attr( $field_id ) . '" name="' . esc_attr( $id ) . '"'
 				. $accept . ( $required ? ' required aria-required="true"' : '' ) . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $accept is built with esc_attr() on the line above
@@ -246,7 +277,31 @@ class Renderer {
 	}
 
 	/**
+	 * Attributes as HTML: ' name="value"' for each entry. A name is reduced to
+	 * lower-case letters, digits, "-", "_" and ":", and dropped when nothing is
+	 * left or when it starts with "on" (no event handlers); a value that is not
+	 * a string or a number is dropped; every value is attribute-escaped.
+	 *
+	 * @param array<mixed> $attributes Name => value.
+	 */
+	private static function attributes_html( array $attributes ): string {
+		$html = '';
+		foreach ( $attributes as $name => $value ) {
+			$name = (string) preg_replace( '/[^a-z0-9_:\-]/', '', strtolower( (string) $name ) );
+			if ( '' === $name || str_starts_with( $name, 'on' ) || ! ( is_string( $value ) || is_int( $value ) || is_float( $value ) ) ) {
+				continue;
+			}
+			$html .= ' ' . $name . '="' . esc_attr( (string) $value ) . '"';
+		}
+
+		return $html;
+	}
+
+	/**
 	 * Human-readable error message for a given error code.
+	 *
+	 * @param string $error Error code from the query string.
+	 * @param string $field Field id named by a validation error.
 	 */
 	private static function error_message( string $error, string $field = '' ): string {
 		return match ( $error ) {

@@ -10,7 +10,7 @@ declare(strict_types=1);
 
 final class BFFRM_Test_Redirect extends RuntimeException {}
 
-function wp_get_referer() { return 'https://example.test/contact/'; }
+function wp_get_referer() { return array_key_exists('bffrm_test_referer', $GLOBALS) ? $GLOBALS['bffrm_test_referer'] : 'https://example.test/contact/'; }
 function home_url($path = '') { return 'https://example.test' . $path; }
 function wp_validate_redirect($location, $fallback = '') { return str_starts_with((string) $location, 'https://example.test') ? $location : $fallback; }
 function esc_url_raw($url) { return (string) $url; }

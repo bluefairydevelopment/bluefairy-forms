@@ -1,4 +1,10 @@
 <?php
+/**
+ * FormsListPage class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms\Admin;
@@ -11,6 +17,9 @@ use BlueFairy\Forms\FormRepository;
  */
 class FormsListPage {
 
+	/**
+	 * The Tools > BlueFairy Forms screen: the list, Add New or Edit.
+	 */
 	public function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'bluefairy-forms' ) );
@@ -34,9 +43,9 @@ class FormsListPage {
 			<?php $this->render_notices(); ?>
 
 			<?php
-			if ( isset( $_GET['bffrm_action'] ) && $_GET['bffrm_action'] === 'new' ) { // phpcs:ignore WordPress.Security.NonceVerification
+			if ( isset( $_GET['bffrm_action'] ) && 'new' === $_GET['bffrm_action'] ) { // phpcs:ignore WordPress.Security.NonceVerification
 				$this->render_new_form();
-			} elseif ( isset( $_GET['bffrm_action'] ) && $_GET['bffrm_action'] === 'edit' && isset( $_GET['form_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			} elseif ( isset( $_GET['bffrm_action'] ) && 'edit' === $_GET['bffrm_action'] && isset( $_GET['form_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 				$this->render_edit_form( (int) $_GET['form_id'], $repo ); // phpcs:ignore WordPress.Security.NonceVerification
 			} else {
 				$table->display();
@@ -46,6 +55,9 @@ class FormsListPage {
 		<?php
 	}
 
+	/**
+	 * The success notice named by bffrm_msg after a redirect.
+	 */
 	private function render_notices(): void {
 		if ( ! empty( $_GET['bffrm_msg'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			$msg      = sanitize_key( (string) $_GET['bffrm_msg'] ); // phpcs:ignore WordPress.Security.NonceVerification
@@ -60,7 +72,13 @@ class FormsListPage {
 		}
 	}
 
+	/**
+	 * The Add New screen: create the form on a valid save, otherwise show the
+	 * editor again (with what was posted, after a refused save).
+	 */
 	private function render_new_form(): void {
+		$posted = null;
+
 		if ( ! empty( $_POST['bffrm_save_form'] ) ) {
 			check_admin_referer( 'bffrm_save_form' );
 
@@ -71,7 +89,9 @@ class FormsListPage {
 			if ( $title && $slug ) {
 				// Validate JSON.
 				$decoded = json_decode( $config, true );
-				if ( is_array( $decoded ) ) {
+				if ( ! is_array( $decoded ) ) {
+					echo '<div class="notice notice-error"><p>' . esc_html__( 'Invalid JSON in config.', 'bluefairy-forms' ) . '</p></div>';
+				} elseif ( ! $this->refuse_config( $decoded ) ) {
 					$repo = new FormRepository();
 					$id   = $repo->insert(
 						[
@@ -83,15 +103,25 @@ class FormsListPage {
 					( new AuditLogger() )->log( 'form.created', [ 'id' => $id ], get_current_user_id(), 'form', $id );
 					wp_safe_redirect( admin_url( 'tools.php?page=bffrm-forms&bffrm_msg=created' ) );
 					exit;
-				} else {
-					echo '<div class="notice notice-error"><p>' . esc_html__( 'Invalid JSON in config.', 'bluefairy-forms' ) . '</p></div>';
 				}
+				$posted = [ $title, $slug, $config ];
 			}
 		}
 
-		$this->render_form_editor( null, null, null );
+		if ( null !== $posted ) {
+			$this->render_form_editor( $posted[0], $posted[1], $posted[2], true );
+			return;
+		}
+		$this->render_form_editor( null, null, null, true );
 	}
 
+	/**
+	 * The Edit screen: update the form on a valid save, otherwise show the
+	 * editor again (with what was posted, after a refused save).
+	 *
+	 * @param int            $form_id Form being edited.
+	 * @param FormRepository $repo    Where forms are stored.
+	 */
 	private function render_edit_form( int $form_id, FormRepository $repo ): void {
 		$form = $repo->find( $form_id );
 
@@ -100,6 +130,8 @@ class FormsListPage {
 			return;
 		}
 
+		$config_json = $form['config_json'];
+
 		if ( ! empty( $_POST['bffrm_save_form'] ) ) {
 			check_admin_referer( 'bffrm_save_form' );
 
@@ -107,7 +139,9 @@ class FormsListPage {
 			$config  = wp_unslash( (string) ( $_POST['bffrm_config'] ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON, validated via json_decode() below
 			$decoded = json_decode( $config, true );
 
-			if ( $title && is_array( $decoded ) ) {
+			if ( ! $title || ! is_array( $decoded ) ) {
+				echo '<div class="notice notice-error"><p>' . esc_html__( 'Invalid JSON in config.', 'bluefairy-forms' ) . '</p></div>';
+			} elseif ( ! $this->refuse_config( $decoded ) ) {
 				$repo->update(
 					$form_id,
 					[
@@ -119,25 +153,61 @@ class FormsListPage {
 				wp_safe_redirect( admin_url( 'tools.php?page=bffrm-forms&bffrm_msg=updated' ) );
 				exit;
 			} else {
-				echo '<div class="notice notice-error"><p>' . esc_html__( 'Invalid JSON in config.', 'bluefairy-forms' ) . '</p></div>';
+				$config_json = $config;
 			}
 		}
 
-		$this->render_form_editor( $form['title'], $form['slug'] ?? '', $form['config_json'] );
+		$this->render_form_editor( $form['title'], $form['slug'] ?? '', $config_json, false );
 	}
 
 	/**
-	 * @param string|null $title
-	 * @param string|null $slug
-	 * @param string|null $config_json
+	 * Ask add-ons whether a config may be saved; print their reasons and
+	 * return true when it may not.
+	 *
+	 * BlueFairy Forms itself accepts any valid JSON. The
+	 * bffrm_validate_form_config filter lets an add-on refuse a config it
+	 * cannot run (Forms Pro refuses a show_if rule that names an unknown or a
+	 * later field), so the form is not saved and the admin sees why.
+	 *
+	 * @param array<mixed> $config Decoded config_json about to be saved.
 	 */
-	private function render_form_editor( ?string $title, ?string $slug, ?string $config_json ): void {
+	private function refuse_config( array $config ): bool {
+		/**
+		 * Filter the reasons a form config must not be saved.
+		 *
+		 * @param string[]     $errors One plain-text message per problem; empty to save.
+		 * @param array<mixed> $config Decoded config_json.
+		 */
+		$errors = apply_filters( 'bffrm_validate_form_config', [], $config );
+		$errors = array_values( array_filter( array_map( 'strval', is_array( $errors ) ? array_filter( $errors, 'is_scalar' ) : [] ), 'strlen' ) );
+		if ( [] === $errors ) {
+			return false;
+		}
+
+		echo '<div class="notice notice-error"><p>' . esc_html__( 'The form was not saved:', 'bluefairy-forms' ) . '</p><ul>';
+		foreach ( $errors as $error ) {
+			echo '<li>' . esc_html( $error ) . '</li>';
+		}
+		echo '</ul></div>';
+
+		return true;
+	}
+
+	/**
+	 * The form editor: title, slug (new forms only) and the JSON config.
+	 *
+	 * @param string|null $title       Title to show, or null for an empty field.
+	 * @param string|null $slug        Slug to show (new forms only).
+	 * @param string|null $config_json Config to show; null or "" shows the starter config.
+	 * @param bool        $is_new      True on Add New (slug field, "Create Form").
+	 */
+	private function render_form_editor( ?string $title, ?string $slug, ?string $config_json, bool $is_new ): void {
 		// Pretty-print JSON for the editor.
 		$config_pretty = '';
 		if ( $config_json ) {
 			$decoded       = json_decode( $config_json, true );
 			$config_pretty = is_array( $decoded )
-				? (string) json_encode( $decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE )
+				? (string) wp_json_encode( $decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE )
 				: $config_json;
 		} else {
 			$default       = [
@@ -165,7 +235,7 @@ class FormsListPage {
 					],
 				],
 			];
-			$config_pretty = (string) json_encode( $default, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE );
+			$config_pretty = (string) wp_json_encode( $default, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE );
 		}
 
 		// Enqueue WP bundled CodeMirror.
@@ -174,7 +244,7 @@ class FormsListPage {
 		wp_enqueue_style( 'wp-codemirror' );
 
 		?>
-		<h2><?php echo $title ? esc_html__( 'Edit Form', 'bluefairy-forms' ) : esc_html__( 'New Form', 'bluefairy-forms' ); ?></h2>
+		<h2><?php echo ! $is_new ? esc_html__( 'Edit Form', 'bluefairy-forms' ) : esc_html__( 'New Form', 'bluefairy-forms' ); ?></h2>
 		<form method="post" action="">
 			<?php wp_nonce_field( 'bffrm_save_form' ); ?>
 			<input type="hidden" name="bffrm_save_form" value="1">
@@ -184,7 +254,7 @@ class FormsListPage {
 					<th><label for="bffrm_title"><?php esc_html_e( 'Title', 'bluefairy-forms' ); ?></label></th>
 					<td><input type="text" id="bffrm_title" name="bffrm_title" value="<?php echo esc_attr( (string) ( $title ?? '' ) ); ?>" class="regular-text" required></td>
 				</tr>
-				<?php if ( ! $title ) : // slug only on create ?>
+				<?php if ( $is_new ) : // The slug is set only on create. ?>
 				<tr>
 					<th><label for="bffrm_slug"><?php esc_html_e( 'Slug', 'bluefairy-forms' ); ?></label></th>
 					<td><input type="text" id="bffrm_slug" name="bffrm_slug" value="<?php echo esc_attr( (string) ( $slug ?? '' ) ); ?>" class="regular-text" required pattern="[a-z0-9\-]+"></td>
@@ -199,7 +269,7 @@ class FormsListPage {
 				</tr>
 			</table>
 
-			<?php submit_button( $title ? __( 'Update Form', 'bluefairy-forms' ) : __( 'Create Form', 'bluefairy-forms' ) ); ?>
+			<?php submit_button( ! $is_new ? __( 'Update Form', 'bluefairy-forms' ) : __( 'Create Form', 'bluefairy-forms' ) ); ?>
 		</form>
 
 		<?php if ( ! empty( $cm_settings ) ) : ?>
@@ -212,10 +282,13 @@ class FormsListPage {
 		<?php
 	}
 
+	/**
+	 * Delete a form from the list's Delete link (capability, then nonce).
+	 */
 	private function handle_delete(): void {
 		if (
 			! isset( $_GET['bffrm_action'], $_GET['form_id'], $_GET['_wpnonce'] ) // phpcs:ignore WordPress.Security.NonceVerification
-			|| (string) $_GET['bffrm_action'] !== 'delete' // phpcs:ignore WordPress.Security.NonceVerification
+			|| 'delete' !== (string) $_GET['bffrm_action'] // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- only compared with a literal; the nonce is verified below
 		) {
 			return;
 		}

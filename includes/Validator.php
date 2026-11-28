@@ -1,4 +1,10 @@
 <?php
+/**
+ * Validator class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -19,15 +25,22 @@ class Validator {
 		$fields = $config['fields'] ?? [];
 
 		foreach ( $fields as $field ) {
+			// A field an add-on has switched off for this submission (Forms Pro's
+			// show_if) is not on the visitor's form: it is neither required nor
+			// checked, and SubmissionHandler does not store it.
+			if ( ! self::field_active( (array) $field, $post_data, $config ) ) {
+				continue;
+			}
+
 			$id       = (string) ( $field['id'] ?? '' );
 			$type     = (string) ( $field['type'] ?? 'text' );
 			$required = (bool) ( $field['required'] ?? false );
 			$value    = isset( $post_data[ $id ] ) ? trim( (string) $post_data[ $id ] ) : '';
 
 			// File fields: POST value is always empty; check $_FILES instead.
-			if ( $type === 'file' ) {
-                // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by SubmissionHandler
-				$has_file = isset( $_FILES[ $id ] ) && (int) ( $_FILES[ $id ]['error'] ?? UPLOAD_ERR_NO_FILE ) !== UPLOAD_ERR_NO_FILE;
+			if ( 'file' === $type ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified by SubmissionHandler; the error code is cast to int
+				$has_file = isset( $_FILES[ $id ] ) && UPLOAD_ERR_NO_FILE !== (int) ( $_FILES[ $id ]['error'] ?? UPLOAD_ERR_NO_FILE );
 				if ( $required && ! $has_file ) {
 					return [
 						'valid'       => false,
@@ -47,7 +60,7 @@ class Validator {
 			}
 
 			// Required check.
-			if ( $required && $value === '' ) {
+			if ( $required && '' === $value ) {
 				return [
 					'valid'       => false,
 					'error_field' => $id,
@@ -55,26 +68,26 @@ class Validator {
 			}
 
 			// Skip further checks on empty optional fields.
-			if ( $value === '' ) {
+			if ( '' === $value ) {
 				continue;
 			}
 
 			// Type-specific validation.
-			if ( $type === 'email' && ! is_email( $value ) ) {
+			if ( 'email' === $type && ! is_email( $value ) ) {
 				return [
 					'valid'       => false,
 					'error_field' => $id,
 				];
 			}
 
-			if ( $type === 'url' && ! filter_var( $value, FILTER_VALIDATE_URL ) ) {
+			if ( 'url' === $type && ! filter_var( $value, FILTER_VALIDATE_URL ) ) {
 				return [
 					'valid'       => false,
 					'error_field' => $id,
 				];
 			}
 
-			if ( $type === 'tel' ) {
+			if ( 'tel' === $type ) {
 				// Basic: allow +, digits, spaces, dashes, parentheses.
 				if ( ! preg_match( '/^[\+\d\s\-\(\)]{3,30}$/', $value ) ) {
 					return [
@@ -84,7 +97,7 @@ class Validator {
 				}
 			}
 
-			if ( $type === 'number' ) {
+			if ( 'number' === $type ) {
 				if ( ! is_numeric( $value ) ) {
 					return [
 						'valid'       => false,
@@ -93,7 +106,7 @@ class Validator {
 				}
 			}
 
-			if ( $type === 'date' ) {
+			if ( 'date' === $type ) {
 				$d = \DateTime::createFromFormat( 'Y-m-d', $value );
 				if ( ! $d || $d->format( 'Y-m-d' ) !== $value ) {
 					return [
@@ -113,14 +126,13 @@ class Validator {
 				// reviewer flags on sight. set_error_handler() achieves the same
 				// thing without suppressing anything globally, and — unlike @ —
 				// cannot hide an unrelated error raised in the same expression.
-				set_error_handler( static fn (): bool => true );
-				$pattern_valid = preg_match( '/' . $pattern . '/', '' ) !== false;
+				set_error_handler( static fn (): bool => true ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- scoped to the one preg_match() below and restored straight after
+				$pattern_valid = false !== preg_match( '/' . $pattern . '/', '' );
 				restore_error_handler();
 
-				if ( ! $pattern_valid ) {
-					// Invalid pattern — treat the field as unvalidated rather than
-					// failing every submission.
-				} elseif ( ! preg_match( '/' . $pattern . '/', $value ) ) {
+				// An invalid pattern leaves the field unvalidated rather than
+				// failing every submission.
+				if ( $pattern_valid && ! preg_match( '/' . $pattern . '/', $value ) ) {
 					return [
 						'valid'       => false,
 						'error_field' => $id,
@@ -166,5 +178,29 @@ class Validator {
 			'valid'       => true,
 			'error_field' => '',
 		];
+	}
+
+	/**
+	 * Whether a field takes part in this submission.
+	 *
+	 * Always true in BlueFairy Forms itself. The bffrm_field_active filter lets
+	 * an add-on switch a field off for one submission (Forms Pro's conditional
+	 * fields): an inactive field is skipped by validation, so it is not
+	 * required, and its posted value is never stored, mailed or passed on.
+	 *
+	 * @param array<string, mixed> $field     Field definition from config_json.
+	 * @param array<string, mixed> $post_data The submission as posted (slashed, as WordPress delivers $_POST).
+	 * @param array<string, mixed> $config    Decoded config_json.
+	 */
+	public static function field_active( array $field, array $post_data, array $config ): bool {
+		/**
+		 * Filter whether a field takes part in this submission.
+		 *
+		 * @param bool                 $active    True unless an add-on decides otherwise.
+		 * @param array<string, mixed> $field     Field definition.
+		 * @param array<string, mixed> $post_data The submission as posted.
+		 * @param array<string, mixed> $config    Decoded config_json.
+		 */
+		return false !== apply_filters( 'bffrm_field_active', true, $field, $post_data, $config );
 	}
 }

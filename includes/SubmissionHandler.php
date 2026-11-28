@@ -1,4 +1,10 @@
 <?php
+/**
+ * SubmissionHandler class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -27,8 +33,18 @@ namespace BlueFairy\Forms;
  */
 class SubmissionHandler {
 
+	/**
+	 * Plugin settings (enabled, rate limit, IP hash key).
+	 *
+	 * @var Settings
+	 */
 	private Settings $settings;
 
+	/**
+	 * Build the handler.
+	 *
+	 * @param Settings $settings Plugin settings.
+	 */
 	public function __construct( Settings $settings ) {
 		$this->settings = $settings;
 	}
@@ -39,7 +55,11 @@ class SubmissionHandler {
 	 * no address, no IP) as audit-log action "submission.rejected"; the
 	 * Submissions screen lists them and the audit-log retention prunes them.
 	 *
-	 * @param array<string, string> $extra More non-personal context (a field id).
+	 * @param string                $code    Error code for the visitor (bffrm_error).
+	 * @param string                $reason  Reason code for the audit log.
+	 * @param int                   $form_id Form posted to, or 0.
+	 * @param string                $url     Where to send the visitor.
+	 * @param array<string, string> $extra   More non-personal context (a field id).
 	 */
 	protected function reject( string $code, string $reason, int $form_id, string $url, array $extra = [] ): never {
 		( new AuditLogger() )->log(
@@ -113,16 +133,16 @@ class SubmissionHandler {
 		$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( (string) $_POST['email'] ) ) : '';
 
 		$hmac_key = $this->settings->get_ip_hmac_key();
-		$ip_hash  = $hmac_key !== ''
+		$ip_hash  = '' !== $hmac_key
 			? hash_hmac( 'sha256', $ip, $hmac_key )
 			: hash( 'sha256', $ip );
 
 		$ua      = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_USER_AGENT'] ) ) : '';
-		$ua_hash = $hmac_key !== ''
+		$ua_hash = '' !== $hmac_key
 			? hash_hmac( 'sha256', $ua, $hmac_key )
 			: hash( 'sha256', $ua );
 
-		$email_hash = ( $email !== '' && $hmac_key !== '' )
+		$email_hash = ( '' !== $email && '' !== $hmac_key )
 			? hash_hmac( 'sha256', strtolower( $email ), $hmac_key )
 			: null;
 
@@ -190,13 +210,24 @@ class SubmissionHandler {
 
 		foreach ( $fields as $field_def ) {
 			$field_id = sanitize_key( (string) ( $field_def['id'] ?? '' ) );
-			if ( $field_id === '' ) {
+			if ( '' === $field_id ) {
+				continue;
+			}
+			// A field switched off for this submission (bffrm_field_active, Forms
+			// Pro's show_if) was not on the visitor's form: whatever was posted
+			// for it is dropped here, so it is never stored, mailed, sent on or
+			// exported. Its address is not the submission's address either.
+			if ( ! Validator::field_active( (array) $field_def, $_POST, $config ) ) {
+				if ( 'email' === $field_id ) {
+					$email      = '';
+					$email_hash = null;
+				}
 				continue;
 			}
 			$raw   = isset( $_POST[ $field_id ] ) ? wp_unslash( (string) $_POST[ $field_id ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized via sanitize_textarea_field() on next line
 			$value = sanitize_textarea_field( $raw );
 
-			if ( $value !== '' ) {
+			if ( '' !== $value ) {
 				$payload[ $field_id ] = $value;
 			}
 		}
@@ -235,10 +266,10 @@ class SubmissionHandler {
 		$submission_id = $sub_repo->insert(
 			[
 				'form_id'               => $form_id,
-				'email'                 => $email ?: null,
+				'email'                 => '' !== $email ? $email : null,
 				'email_hash'            => $email_hash,
 				'ip_hash'               => $ip_hash,
-				'user_agent_hash'       => $ua_hash ?: null,
+				'user_agent_hash'       => '' !== $ua_hash ? $ua_hash : null,
 				'user_id'               => is_user_logged_in() ? get_current_user_id() : null,
 				'status'                => 'new',
 				'payload_plaintext'     => ! empty( $payload ) ? wp_json_encode( $payload ) : null,
