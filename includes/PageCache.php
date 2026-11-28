@@ -1,4 +1,10 @@
 <?php
+/**
+ * PageCache class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -17,6 +23,9 @@ namespace BlueFairy\Forms;
  */
 final class PageCache {
 
+	/**
+	 * Hook maybe_bypass() on template_redirect, first (priority 0).
+	 */
 	public static function register(): void {
 		add_action( 'template_redirect', [ self::class, 'maybe_bypass' ], 0 );
 	}
@@ -40,6 +49,11 @@ final class PageCache {
 		}
 	}
 
+	/**
+	 * Does this content show a form (the shortcode or the block)?
+	 *
+	 * @param string $content Post content.
+	 */
 	public static function has_form( string $content ): bool {
 		return has_shortcode( $content, 'bluefairy_form' ) || has_block( 'bluefairy/forms', $content );
 	}
@@ -52,7 +66,7 @@ final class PageCache {
 	 */
 	public static function bypass(): void {
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
-			define( 'DONOTCACHEPAGE', true );
+			define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the constant page-cache plugins read; its name is theirs.
 		}
 
 		if ( ! headers_sent() ) {

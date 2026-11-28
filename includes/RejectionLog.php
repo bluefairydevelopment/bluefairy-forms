@@ -1,4 +1,10 @@
 <?php
+/**
+ * RejectionLog class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -14,6 +20,8 @@ final class RejectionLog {
 	/**
 	 * The most recent refusals, newest first.
 	 *
+	 * @param int $limit   Rows to return (at least 1).
+	 * @param int $form_id One form's refusals, or 0 for every form's.
 	 * @return array<int, array{at: string, form_id: int, reason: string, field: string}>
 	 */
 	public static function recent( int $limit = 50, int $form_id = 0 ): array {
@@ -43,6 +51,8 @@ final class RejectionLog {
 
 	/**
 	 * What a reason code means, for the admin screen.
+	 *
+	 * @param string $reason The reason code SubmissionHandler logged.
 	 */
 	public static function label( string $reason ): string {
 		if ( str_starts_with( $reason, 'addon:' ) ) {

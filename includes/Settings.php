@@ -1,4 +1,10 @@
 <?php
+/**
+ * Settings class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -8,10 +14,18 @@ namespace BlueFairy\Forms;
  */
 class Settings {
 
-	/** @var array<string, mixed> */
+	/**
+	 * The stored settings over the defaults.
+	 *
+	 * @var array<string, mixed>
+	 */
 	private array $data;
 
-	/** @var array<string, mixed> */
+	/**
+	 * Every setting this plugin owns, with its default.
+	 *
+	 * @var array<string, mixed>
+	 */
 	private const DEFAULTS = [
 		'enabled'                  => true,
 		'notification_email'       => '',
@@ -30,6 +44,9 @@ class Settings {
 		'audit_retention_days'     => 90,
 	];
 
+	/**
+	 * Read the stored settings over the defaults.
+	 */
 	public function __construct() {
 		$saved      = get_option( 'bffrm_settings', [] );
 		$this->data = array_merge( self::DEFAULTS, is_array( $saved ) ? $saved : [] );
@@ -43,17 +60,18 @@ class Settings {
 	/**
 	 * Get a setting value by key, with optional fallback default.
 	 *
-	 * @param mixed $default
+	 * @param string $key     Setting name.
+	 * @param mixed  $default Returned when the key is neither stored nor a default.
 	 * @return mixed
 	 */
-	public function get( string $key, mixed $default = null ): mixed {
+	public function get( string $key, mixed $default = null ): mixed { // phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames.defaultFound -- renaming it would break callers that pass it by name (default:).
 		return $this->data[ $key ] ?? ( self::DEFAULTS[ $key ] ?? $default );
 	}
 
 	/**
 	 * Persist a full settings array.
 	 *
-	 * @param array<string, mixed> $data
+	 * @param array<string, mixed> $data The settings to save over the stored ones.
 	 */
 	public function save( array $data ): void {
 		// Merged over what is stored: the option is shared with add-ons (Forms
@@ -108,7 +126,7 @@ class Settings {
 	 * This plugin's own keys among $raw, each sanitised to its type and range.
 	 * Keys that are absent stay absent.
 	 *
-	 * @param array<mixed> $raw
+	 * @param array<mixed> $raw The value asked to be saved.
 	 * @return array<string, mixed>
 	 */
 	public static function sanitize_own( array $raw ): array {

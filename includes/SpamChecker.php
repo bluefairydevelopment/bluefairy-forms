@@ -1,4 +1,10 @@
 <?php
+/**
+ * SpamChecker class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -19,9 +25,18 @@ namespace BlueFairy\Forms;
  */
 class SpamChecker {
 
+	/**
+	 * The plugin settings (honeypot switch, minimum time, HMAC key).
+	 *
+	 * @var Settings
+	 */
 	private Settings $settings;
 
-	/** @var string[] */
+	/**
+	 * Names the honeypot field is chosen from, one per form type.
+	 *
+	 * @var string[]
+	 */
 	private const FIELD_POOL = [
 		'website2',
 		'address_confirm',
@@ -33,6 +48,11 @@ class SpamChecker {
 		'site_address',
 	];
 
+	/**
+	 * Checker for these settings.
+	 *
+	 * @param Settings $settings The plugin settings.
+	 */
 	public function __construct( Settings $settings ) {
 		$this->settings = $settings;
 	}
@@ -57,11 +77,11 @@ class SpamChecker {
 	/**
 	 * Render spam-protection fields into the form output.
 	 *
-	 * @param string $form_type  bffrm_{form_id}
+	 * @param string $form_type The form type, bffrm_{form_id}.
 	 */
 	public function render_fields( string $form_type ): void {
 		if ( self::delegates() ) {
-			do_action( 'bluefairy_antispam_render_fields', $form_type );
+			do_action( 'bluefairy_antispam_render_fields', $form_type ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- BlueFairy Anti-Spam's hook; the name is that plugin's.
 			return;
 		}
 
@@ -76,10 +96,10 @@ class SpamChecker {
 	/**
 	 * Check whether a submission is spam.
 	 *
-	 * @param array<string, mixed> $post_data
-	 * @param string               $form_type
-	 * @param string               $ip
-	 * @param string               $email
+	 * @param array<string, mixed> $post_data The submitted fields.
+	 * @param string               $form_type The form type, bffrm_{form_id}.
+	 * @param string               $ip        The client address.
+	 * @param string               $email     The submitted email address.
 	 */
 	public function is_spam( array $post_data, string $form_type, string $ip, string $email ): bool {
 		return '' !== $this->reason( $post_data, $form_type, $ip, $email );
@@ -98,12 +118,15 @@ class SpamChecker {
 	 *                      it as spam lost genuine enquiries silently.
 	 *                      SubmissionHandler asks the visitor to send again.
 	 *
-	 * @param array<string, mixed> $post_data
+	 * @param array<string, mixed> $post_data The submitted fields.
+	 * @param string               $form_type The form type, bffrm_{form_id}.
+	 * @param string               $ip        The client address.
+	 * @param string               $email     The submitted email address.
 	 */
 	public function reason( array $post_data, string $form_type, string $ip, string $email ): string {
 		if ( self::delegates() ) {
 			return (bool) apply_filters(
-				'bluefairy_antispam_check',
+				'bluefairy_antispam_check', // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- BlueFairy Anti-Spam's hook; the name is that plugin's.
 				false,
 				$post_data,
 				$form_type,
@@ -128,6 +151,7 @@ class SpamChecker {
 	 * fetches this (TokenEndpoint) so a page served from a cache gets a
 	 * token from now, not from when the page was cached.
 	 *
+	 * @param string $form_type The form type, bffrm_{form_id}.
 	 * @return array<string, string>
 	 */
 	public function fresh_fields( string $form_type ): array {
@@ -144,11 +168,21 @@ class SpamChecker {
 	// Self-contained honeypot
 	// ------------------------------------------------------------------ //
 
+	/**
+	 * The honeypot field's name for this form type (stable per type).
+	 *
+	 * @param string $form_type The form type, bffrm_{form_id}.
+	 */
 	private function honeypot_field_name( string $form_type ): string {
 		$index = ( crc32( $form_type ) & 0x7FFFFFFF ) % 8;
 		return self::FIELD_POOL[ $index ];
 	}
 
+	/**
+	 * Print the hidden honeypot field.
+	 *
+	 * @param string $form_type The form type, bffrm_{form_id}.
+	 */
 	private function render_honeypot( string $form_type ): void {
 		$name = esc_attr( $this->honeypot_field_name( $form_type ) );
 		echo '<div class="bfas-hp-wrap" aria-hidden="true">';
@@ -158,7 +192,10 @@ class SpamChecker {
 	}
 
 	/**
-	 * @param array<string, mixed> $post_data
+	 * Was the honeypot filled (by a visitor; a logged-in user is never caught)?
+	 *
+	 * @param array<string, mixed> $post_data The submitted fields.
+	 * @param string               $form_type The form type, bffrm_{form_id}.
 	 */
 	private function check_honeypot( array $post_data, string $form_type ): bool {
 		if ( is_user_logged_in() ) {
@@ -166,13 +203,18 @@ class SpamChecker {
 		}
 
 		$field = $this->honeypot_field_name( $form_type );
-		return isset( $post_data[ $field ] ) && trim( (string) $post_data[ $field ] ) !== '';
+		return isset( $post_data[ $field ] ) && '' !== trim( (string) $post_data[ $field ] );
 	}
 
 	// ------------------------------------------------------------------ //
 	// Self-contained timetrap
 	// ------------------------------------------------------------------ //
 
+	/**
+	 * Print the hidden time-token field (nothing without an HMAC key).
+	 *
+	 * @param string $form_type The form type, bffrm_{form_id}.
+	 */
 	private function render_timetrap( string $form_type ): void {
 		$token = $this->timetrap_token( $form_type );
 		if ( null === $token ) {
@@ -184,10 +226,13 @@ class SpamChecker {
 
 	/**
 	 * The signed time token: base64(nonce|timestamp|hmac), or null without a key.
+	 *
+	 * @param string   $form_type The form type, bffrm_{form_id}.
+	 * @param int|null $timestamp When the form was served; now when null.
 	 */
 	public function timetrap_token( string $form_type, ?int $timestamp = null ): ?string {
 		$key = $this->settings->get_ip_hmac_key();
-		if ( $key === '' ) {
+		if ( '' === $key ) {
 			return null;
 		}
 
@@ -195,11 +240,14 @@ class SpamChecker {
 		$timestamp = $timestamp ?? time();
 		$hmac      = hash_hmac( 'sha256', $nonce . ':' . $timestamp . ':' . $form_type, $key );
 
-		return base64_encode( $nonce . '|' . $timestamp . '|' . $hmac );
+		return base64_encode( $nonce . '|' . $timestamp . '|' . $hmac ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- transport encoding of the signed time token, not obfuscation.
 	}
 
 	/**
-	 * @param array<string, mixed> $post_data
+	 * Why the time token refuses the submission, or '' when it passes.
+	 *
+	 * @param array<string, mixed> $post_data The submitted fields.
+	 * @param string               $form_type The form type, bffrm_{form_id}.
 	 */
 	private function timetrap_reason( array $post_data, string $form_type ): string {
 		if ( is_user_logged_in() ) {
@@ -207,24 +255,24 @@ class SpamChecker {
 		}
 
 		$key = $this->settings->get_ip_hmac_key();
-		if ( $key === '' ) {
+		if ( '' === $key ) {
 			return ''; // Key not yet generated — skip.
 		}
 
 		$field = 'bffrm_tk_' . $form_type;
 		$token = isset( $post_data[ $field ] ) ? (string) $post_data[ $field ] : '';
 
-		if ( $token === '' ) {
+		if ( '' === $token ) {
 			return 'timetrap_missing';
 		}
 
-		$decoded = base64_decode( $token, true );
-		if ( $decoded === false ) {
+		$decoded = base64_decode( $token, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- transport encoding of the signed time token, not obfuscation.
+		if ( false === $decoded ) {
 			return 'timetrap_tampered';
 		}
 
 		$parts = explode( '|', $decoded, 3 );
-		if ( count( $parts ) !== 3 ) {
+		if ( 3 !== count( $parts ) ) {
 			return 'timetrap_tampered';
 		}
 

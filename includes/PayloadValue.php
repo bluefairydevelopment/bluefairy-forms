@@ -1,4 +1,10 @@
 <?php
+/**
+ * PayloadValue class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -27,6 +33,8 @@ final class PayloadValue {
 	private const MAX_DEPTH = 4;
 
 	/**
+	 * One payload value as a line of text.
+	 *
 	 * @param mixed $value A payload value.
 	 */
 	public static function format( mixed $value ): string {
@@ -70,13 +78,15 @@ final class PayloadValue {
 	/**
 	 * An uploaded-file record: an array carrying the original file name.
 	 *
-	 * @param array<mixed> $value
+	 * @param array<mixed> $value A payload value that is an array.
 	 */
 	public static function is_file_record( array $value ): bool {
 		return isset( $value['original_name'] ) && is_string( $value['original_name'] );
 	}
 
 	/**
+	 * The text of $value, $depth levels into the payload.
+	 *
 	 * @param mixed $value A payload value.
 	 * @param int   $depth How deep in the payload this value sits.
 	 */

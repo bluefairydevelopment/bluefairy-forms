@@ -1,4 +1,10 @@
 <?php
+/**
+ * AdminMenu class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms\Admin;
@@ -11,12 +17,25 @@ use BlueFairy\Forms\Settings;
  */
 class AdminMenu {
 
+	/**
+	 * The plugin settings, for the settings page.
+	 *
+	 * @var Settings
+	 */
 	private Settings $settings;
 
+	/**
+	 * Menu for these settings.
+	 *
+	 * @param Settings $settings The plugin settings.
+	 */
 	public function __construct( Settings $settings ) {
 		$this->settings = $settings;
 	}
 
+	/**
+	 * Hook the menu, the anti-spam notice and its dismissal, and the plugin-row link.
+	 */
 	public function register(): void {
 		add_action( 'admin_menu', [ $this, 'add_menu' ] );
 		add_action( 'admin_notices', [ $this, 'maybe_render_antispam_notice' ] );
@@ -25,7 +44,9 @@ class AdminMenu {
 	}
 
 	/**
-	 * @param string[] $links
+	 * Add "Get Forms Pro" to the plugin's row, unless Pro is active.
+	 *
+	 * @param string[] $links The row's links.
 	 * @return string[]
 	 */
 	public function add_upgrade_link( array $links ): array {
@@ -48,6 +69,9 @@ class AdminMenu {
 		return $links;
 	}
 
+	/**
+	 * Add the forms, submissions and settings pages under Tools.
+	 */
 	public function add_menu(): void {
 		// Main entry under Tools.
 		add_management_page(

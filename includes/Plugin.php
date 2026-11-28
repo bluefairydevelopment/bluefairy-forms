@@ -1,4 +1,10 @@
 <?php
+/**
+ * Plugin class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -10,14 +16,30 @@ use BlueFairy\Forms\Admin\AdminMenu;
  */
 final class Plugin {
 
+	/**
+	 * The one instance.
+	 *
+	 * @var Plugin|null
+	 */
 	private static ?Plugin $instance = null;
 
+	/**
+	 * The plugin settings, shared by every component.
+	 *
+	 * @var Settings
+	 */
 	private Settings $settings;
 
+	/**
+	 * Read the settings once; use instance().
+	 */
 	private function __construct() {
 		$this->settings = new Settings();
 	}
 
+	/**
+	 * The plugin, created on first use.
+	 */
 	public static function instance(): self {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
@@ -49,6 +71,9 @@ final class Plugin {
 		}
 	}
 
+	/**
+	 * Register the bluefairy/forms block on init.
+	 */
 	private function register_block(): void {
 		add_action(
 			'init',
@@ -58,14 +83,17 @@ final class Plugin {
 		);
 	}
 
+	/**
+	 * Register the [bluefairy_form id="N"] shortcode.
+	 */
 	private function register_shortcode(): void {
 		add_shortcode(
 			'bluefairy_form',
 			function ( array|string $atts ): string {
-				$atts   = shortcode_atts( [ 'id' => 0 ], is_array( $atts ) ? $atts : [] );
-				$formId = (int) $atts['id'];
+				$atts    = shortcode_atts( [ 'id' => 0 ], is_array( $atts ) ? $atts : [] );
+				$form_id = (int) $atts['id'];
 
-				if ( $formId < 1 ) {
+				if ( $form_id < 1 ) {
 					return '';
 				}
 
@@ -79,11 +107,14 @@ final class Plugin {
 					);
 				}
 
-				return Renderer::render_form( $formId );
+				return Renderer::render_form( $form_id );
 			}
 		);
 	}
 
+	/**
+	 * Hook the submission handler (visitors and users) and the audit-log prune.
+	 */
 	private function register_submission_handler(): void {
 		$handler = new SubmissionHandler( $this->settings );
 		// Both logged-in and guest users submit.
@@ -102,12 +133,18 @@ final class Plugin {
 		add_action( 'admin_post_nopriv_bffrm_submit', [ $handler, 'handle' ] );
 	}
 
+	/**
+	 * Register the personal-data exporter and eraser.
+	 */
 	private function register_gdpr_hooks(): void {
 		$gdpr = new GdprHandler();
 		add_filter( 'wp_privacy_personal_data_exporters', [ $gdpr, 'register_exporter' ] );
 		add_filter( 'wp_privacy_personal_data_erasers', [ $gdpr, 'register_eraser' ] );
 	}
 
+	/**
+	 * Create the tables for each new site of a network.
+	 */
 	private function register_multisite_hook(): void {
 		// Create tables on new site creation in a multisite network.
 		add_action(
@@ -120,6 +157,9 @@ final class Plugin {
 		);
 	}
 
+	/**
+	 * AJAX: a nonce for an action, for administrators.
+	 */
 	private function register_ajax_nonce(): void {
 		add_action(
 			'wp_ajax_bffrm_nonce',
@@ -127,12 +167,15 @@ final class Plugin {
 				if ( ! current_user_can( 'manage_options' ) ) {
 					wp_die( '', 403 );
 				}
-				$action = sanitize_text_field( wp_unslash( $_POST['nonce_action'] ?? '' ) );
+				$action = sanitize_text_field( wp_unslash( $_POST['nonce_action'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- this endpoint issues a nonce, so there is none to verify; manage_options is checked above.
 				wp_send_json_success( wp_create_nonce( $action ) );
 			}
 		);
 	}
 
+	/**
+	 * Register the WP-CLI commands when running under WP-CLI.
+	 */
 	private function register_cli(): void {
 		if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 			return;
@@ -140,11 +183,17 @@ final class Plugin {
 		\WP_CLI::add_command( 'bluefairy-forms', Cli\CliCommands::class );
 	}
 
+	/**
+	 * Register the admin menu, notices and links.
+	 */
 	private function boot_admin(): void {
 		$menu = new AdminMenu( $this->settings );
 		$menu->register();
 	}
 
+	/**
+	 * The plugin settings.
+	 */
 	public function get_settings(): Settings {
 		return $this->settings;
 	}

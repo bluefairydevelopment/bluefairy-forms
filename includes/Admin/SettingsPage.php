@@ -1,4 +1,10 @@
 <?php
+/**
+ * SettingsPage class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms\Admin;
@@ -10,12 +16,25 @@ use BlueFairy\Forms\Settings;
  */
 class SettingsPage {
 
+	/**
+	 * The plugin settings shown and saved here.
+	 *
+	 * @var Settings
+	 */
 	private Settings $settings;
 
+	/**
+	 * Page for these settings.
+	 *
+	 * @param Settings $settings The plugin settings.
+	 */
 	public function __construct( Settings $settings ) {
 		$this->settings = $settings;
 	}
 
+	/**
+	 * Render the page, saving first when the form was posted.
+	 */
 	public function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'bluefairy-forms' ) );

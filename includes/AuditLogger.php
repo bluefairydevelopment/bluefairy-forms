@@ -1,4 +1,10 @@
 <?php
+/**
+ * AuditLogger class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -8,8 +14,16 @@ namespace BlueFairy\Forms;
  */
 class AuditLogger {
 
+	/**
+	 * The audit-log table, with this site's prefix.
+	 *
+	 * @var string
+	 */
 	private string $table;
 
+	/**
+	 * Resolve the table name for the current site.
+	 */
 	public function __construct() {
 		global $wpdb;
 		$this->table = $wpdb->prefix . 'bffrm_audit_log';
@@ -18,10 +32,10 @@ class AuditLogger {
 	/**
 	 * Log an audit event.
 	 *
-	 * @param string               $action       e.g. 'submission.created', 'form.deleted'
+	 * @param string               $action       E.g. 'submission.created', 'form.deleted'.
 	 * @param array<string, mixed> $context      Additional context data stored as JSON.
 	 * @param int|null             $actor_id     WP user ID (null = guest/system).
-	 * @param string|null          $subject_type e.g. 'submission', 'form'
+	 * @param string|null          $subject_type E.g. 'submission', 'form'.
 	 * @param int|null             $subject_id   ID of the subject entity.
 	 */
 	public function log(
@@ -33,8 +47,9 @@ class AuditLogger {
 	): void {
 		global $wpdb;
 
-		if ( $actor_id === null && is_user_logged_in() ) {
-			$actor_id = get_current_user_id() ?: null;
+		if ( null === $actor_id && is_user_logged_in() ) {
+			$current_user_id = get_current_user_id();
+			$actor_id        = 0 !== $current_user_id ? $current_user_id : null;
 		}
 
 		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -79,7 +94,7 @@ class AuditLogger {
 				// database's CURRENT_TIMESTAMP, in its session time zone, so
 				// the cutoff must be in that zone too (it was hours out on
 				// a database not set to UTC).
-				"DELETE FROM `{$this->table}` WHERE `created_at` < DATE_SUB(NOW(), INTERVAL %d DAY) LIMIT 1000",
+				"DELETE FROM `{$this->table}` WHERE `created_at` < DATE_SUB(NOW(), INTERVAL %d DAY) LIMIT 1000", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name is $wpdb->prefix plus a constant.
 				$days
 			)
 		);

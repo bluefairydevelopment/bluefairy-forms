@@ -1,6 +1,4 @@
 <?php
-declare(strict_types=1);
-
 /**
  * Plugin Name:       BlueFairy Forms
  * Plugin URI:        https://bluefairydevelopment.com/plugins/bluefairy-forms/
@@ -14,7 +12,11 @@ declare(strict_types=1);
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       bluefairy-forms
  * Domain Path:       /languages
+ *
+ * @package BlueFairy\Forms
  */
+
+declare(strict_types=1);
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -31,9 +33,9 @@ define( 'BFFRM_URL', plugin_dir_url( __FILE__ ) );
 
 // Autoloader.
 spl_autoload_register(
-	static function ( string $class ): void {
-		if ( str_starts_with( $class, 'BlueFairy\\Forms\\' ) ) {
-			$relative = str_replace( 'BlueFairy\\Forms\\', '', $class );
+	static function ( string $class_name ): void {
+		if ( str_starts_with( $class_name, 'BlueFairy\\Forms\\' ) ) {
+			$relative = str_replace( 'BlueFairy\\Forms\\', '', $class_name );
 			$path     = BFFRM_DIR . 'includes/' . str_replace( '\\', '/', $relative ) . '.php';
 			if ( file_exists( $path ) ) {
 				require_once $path;
@@ -75,7 +77,7 @@ add_action(
 /**
  * Run pending schema work after an UPDATE, not just an activation.
  *
- * register_activation_hook does not fire when a plugin is updated in place —
+ * The activation hook (register_activation_hook) does not fire when a plugin is updated in place —
  * only on activation. Every schema change therefore reached fresh installs and
  * silently skipped existing ones, which would have left sites permanently
  * without indexes added in later versions while reporting the new plugin

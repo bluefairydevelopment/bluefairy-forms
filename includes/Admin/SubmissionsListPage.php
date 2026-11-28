@@ -1,4 +1,10 @@
 <?php
+/**
+ * SubmissionsListPage class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms\Admin;
@@ -11,6 +17,9 @@ use BlueFairy\Forms\SubmissionRepository;
  */
 class SubmissionsListPage {
 
+	/**
+	 * Render the list, or one submission when submission_id is given.
+	 */
 	public function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'bluefairy-forms' ) );
@@ -78,6 +87,8 @@ class SubmissionsListPage {
 	/**
 	 * Refused submissions (WPMAP-152): until 1.1.9 a refusal left no trace,
 	 * so a page cache serving day-old tokens lost every enquiry unseen.
+	 *
+	 * @param int $form_id One form's refusals, or 0 for every form's.
 	 */
 	private function render_rejections( int $form_id ): void {
 		$rows = \BlueFairy\Forms\RejectionLog::recent( 50, $form_id );
@@ -116,6 +127,11 @@ class SubmissionsListPage {
 		<?php
 	}
 
+	/**
+	 * Render one submission's screen.
+	 *
+	 * @param int $submission_id Submission ID.
+	 */
 	private function render_detail( int $submission_id ): void {
 		$repo       = new SubmissionRepository();
 		$submission = $repo->find( $submission_id );

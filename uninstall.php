@@ -1,4 +1,10 @@
 <?php
+/**
+ * Uninstall: removes the plugin's tables and options from every site that chose Remove Data on Uninstall.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {

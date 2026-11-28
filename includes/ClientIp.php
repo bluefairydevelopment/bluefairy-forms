@@ -1,4 +1,10 @@
 <?php
+/**
+ * ClientIp class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -55,20 +61,32 @@ final class ClientIp {
 
 	/**
 	 * The client address for this request, as the site is configured.
+	 *
+	 * @param Settings $settings The plugin settings (Trusted proxies).
 	 */
 	public static function current( Settings $settings ): string {
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- read as data, every value is validated with filter_var() below.
 		$server = is_array( $_SERVER ) ? $_SERVER : [];
 
-		/** @var array<int, string> $cloudflare */
+		/**
+		 * Cloudflare's ranges, as filtered.
+		 *
+		 * @var array<int, string> $cloudflare
+		 */
 		$cloudflare = (array) apply_filters( 'bffrm_cloudflare_ranges', self::CLOUDFLARE_RANGES );
-		/** @var array<int, string> $trusted */
+		/**
+		 * The trusted proxies, as filtered.
+		 *
+		 * @var array<int, string> $trusted
+		 */
 		$trusted = (array) apply_filters( 'bffrm_trusted_proxies', self::parse_list( (string) $settings->get( 'trusted_proxies', '' ) ) );
 
 		return self::resolve( $server, $trusted, $cloudflare );
 	}
 
 	/**
+	 * The client address for a request's server variables.
+	 *
 	 * @param array<string, mixed> $server     $_SERVER, or a test's.
 	 * @param array<int, string>   $trusted    Trusted proxies (IP or CIDR).
 	 * @param array<int, string>   $cloudflare Cloudflare's ranges.
@@ -114,11 +132,13 @@ final class ClientIp {
 	/**
 	 * One IP or CIDR per line (or comma-separated); anything else is dropped.
 	 *
+	 * @param string $text The list as typed.
 	 * @return array<int, string>
 	 */
 	public static function parse_list( string $text ): array {
-		$out = [];
-		foreach ( preg_split( '/[\s,]+/', $text ) ?: [] as $item ) {
+		$out   = [];
+		$items = preg_split( '/[\s,]+/', $text );
+		foreach ( false !== $items ? $items : [] as $item ) {
 			$item = trim( $item );
 			if ( '' !== $item && self::is_range( $item ) ) {
 				$out[] = $item;
@@ -130,6 +150,8 @@ final class ClientIp {
 
 	/**
 	 * An IP address or a CIDR range with a prefix that fits its family.
+	 *
+	 * @param string $item One entry of the list.
 	 */
 	public static function is_range( string $item ): bool {
 		$parts = explode( '/', $item, 2 );
@@ -149,6 +171,9 @@ final class ClientIp {
 
 	/**
 	 * Is $ip inside $range (an IP or a CIDR)? IPv4 and IPv6; never across families.
+	 *
+	 * @param string $ip    The address.
+	 * @param string $range An IP or a CIDR range.
 	 */
 	public static function in_range( string $ip, string $range ): bool {
 		$parts = explode( '/', $range, 2 );
@@ -180,7 +205,10 @@ final class ClientIp {
 	}
 
 	/**
-	 * @param array<int, string> $ranges
+	 * Is $ip inside any of $ranges?
+	 *
+	 * @param string             $ip     The address.
+	 * @param array<int, string> $ranges IPs or CIDR ranges.
 	 */
 	private static function in_any( string $ip, array $ranges ): bool {
 		foreach ( $ranges as $range ) {
@@ -192,6 +220,11 @@ final class ClientIp {
 		return false;
 	}
 
+	/**
+	 * $ip when it is a valid IP address, else ''.
+	 *
+	 * @param string $ip The candidate.
+	 */
 	private static function valid( string $ip ): string {
 		return false !== filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
 	}

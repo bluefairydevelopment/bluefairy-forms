@@ -1,4 +1,10 @@
 <?php
+/**
+ * SubmissionRepository class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -9,8 +15,16 @@ namespace BlueFairy\Forms;
  */
 class SubmissionRepository {
 
+	/**
+	 * The submissions table, with this site's prefix.
+	 *
+	 * @var string
+	 */
 	private string $table;
 
+	/**
+	 * Resolve the table name for the current site.
+	 */
 	public function __construct() {
 		global $wpdb;
 		$this->table = $wpdb->prefix . 'bffrm_submissions';
@@ -19,7 +33,8 @@ class SubmissionRepository {
 	/**
 	 * Insert a new submission row.
 	 *
-	 * @param array<string, mixed> $data
+	 * @param array<string, mixed> $data The row's columns.
+	 * @return int The new row's ID.
 	 */
 	public function insert( array $data ): int {
 		global $wpdb;
@@ -47,6 +62,7 @@ class SubmissionRepository {
 	/**
 	 * Fetch a single submission by ID.
 	 *
+	 * @param int $id Submission ID.
 	 * @return array<string, mixed>|null
 	 */
 	public function find( int $id ): ?array {
@@ -66,7 +82,9 @@ class SubmissionRepository {
 	/**
 	 * Return the most recent submissions (for admin list).
 	 *
-	 * @param int $form_id  0 = all forms.
+	 * @param int $limit   Rows to return.
+	 * @param int $offset  Rows to skip.
+	 * @param int $form_id One form's submissions, or 0 for all forms.
 	 * @return array<int, array<string, mixed>>
 	 *
 	 * Selects only the columns the admin list renders. It previously used
@@ -105,6 +123,8 @@ class SubmissionRepository {
 
 	/**
 	 * Count total submissions, optionally by form.
+	 *
+	 * @param int $form_id One form's submissions, or 0 for all forms.
 	 */
 	public function count( int $form_id = 0 ): int {
 		global $wpdb;
@@ -123,6 +143,9 @@ class SubmissionRepository {
 
 	/**
 	 * Update the status of a submission.
+	 *
+	 * @param int    $id     Submission ID.
+	 * @param string $status The new status.
 	 */
 	public function update_status( int $id, string $status ): bool {
 		global $wpdb;
@@ -135,7 +158,7 @@ class SubmissionRepository {
 			[ '%d' ]
 		);
 
-		return $result !== false;
+		return false !== $result;
 	}
 
 	// ------------------------------------------------------------------ //
@@ -145,6 +168,7 @@ class SubmissionRepository {
 	/**
 	 * Export submissions matching an email hash.
 	 *
+	 * @param string $email_hash The hash of the requester's address.
 	 * @return array<int, array<string, mixed>>
 	 */
 	public function find_by_email_hash( string $email_hash ): array {
@@ -164,6 +188,9 @@ class SubmissionRepository {
 	/**
 	 * Erase all PII for submissions matching an email hash.
 	 * Sets email and payload to null; keeps the row for audit integrity.
+	 *
+	 * @param string $email_hash The hash of the requester's address.
+	 * @return int Rows anonymised.
 	 */
 	public function erase_by_email_hash( string $email_hash ): int {
 		global $wpdb;

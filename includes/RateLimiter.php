@@ -1,4 +1,10 @@
 <?php
+/**
+ * RateLimiter class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -13,9 +19,25 @@ namespace BlueFairy\Forms;
  */
 class RateLimiter {
 
+	/**
+	 * The rate-limits table, with this site's prefix.
+	 *
+	 * @var string
+	 */
 	private string $table;
+
+	/**
+	 * Submissions allowed per address, form and minute.
+	 *
+	 * @var int
+	 */
 	private int $max_per_window;
 
+	/**
+	 * Limiter allowing $max_per_window submissions a minute.
+	 *
+	 * @param int $max_per_window Submissions allowed per address, form and minute.
+	 */
 	public function __construct( int $max_per_window = 5 ) {
 		global $wpdb;
 		$this->table          = $wpdb->prefix . 'bffrm_rate_limits';

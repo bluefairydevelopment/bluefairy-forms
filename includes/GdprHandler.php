@@ -1,4 +1,10 @@
 <?php
+/**
+ * GdprHandler class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -11,7 +17,7 @@ class GdprHandler {
 	/**
 	 * Register the data exporter.
 	 *
-	 * @param array<int, array<string, mixed>> $exporters
+	 * @param array<int, array<string, mixed>> $exporters The exporters registered so far.
 	 * @return array<int, array<string, mixed>>
 	 */
 	public function register_exporter( array $exporters ): array {
@@ -25,7 +31,7 @@ class GdprHandler {
 	/**
 	 * Register the data eraser.
 	 *
-	 * @param array<int, array<string, mixed>> $erasers
+	 * @param array<int, array<string, mixed>> $erasers The erasers registered so far.
 	 * @return array<int, array<string, mixed>>
 	 */
 	public function register_eraser( array $erasers ): array {
@@ -39,14 +45,14 @@ class GdprHandler {
 	/**
 	 * Export form submissions for the given email address.
 	 *
-	 * @param string $email_address
-	 * @param int    $page
+	 * @param string $email_address The address the request is for.
+	 * @param int    $page          Page of the request (all rows come in one page).
 	 * @return array{data: array<int, array<string, mixed>>, done: bool}
 	 */
-	public function export_user_data( string $email_address, int $page = 1 ): array {
+	public function export_user_data( string $email_address, int $page = 1 ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the signature WordPress's privacy exporter calls.
 		$settings   = new Settings();
 		$hmac_key   = $settings->get_ip_hmac_key();
-		$email_hash = $hmac_key !== ''
+		$email_hash = '' !== $hmac_key
 			? hash_hmac( 'sha256', strtolower( trim( $email_address ) ), $hmac_key )
 			: hash( 'sha256', strtolower( trim( $email_address ) ) );
 
@@ -97,14 +103,14 @@ class GdprHandler {
 	/**
 	 * Erase form submissions for the given email address.
 	 *
-	 * @param string $email_address
-	 * @param int    $page
+	 * @param string $email_address The address the request is for.
+	 * @param int    $page          Page of the request (all rows go in one page).
 	 * @return array{items_removed: int, items_retained: int, messages: string[], done: bool}
 	 */
-	public function erase_user_data( string $email_address, int $page = 1 ): array {
+	public function erase_user_data( string $email_address, int $page = 1 ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the signature WordPress's privacy eraser calls.
 		$settings   = new Settings();
 		$hmac_key   = $settings->get_ip_hmac_key();
-		$email_hash = $hmac_key !== ''
+		$email_hash = '' !== $hmac_key
 			? hash_hmac( 'sha256', strtolower( trim( $email_address ) ), $hmac_key )
 			: hash( 'sha256', strtolower( trim( $email_address ) ) );
 

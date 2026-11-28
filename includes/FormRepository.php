@@ -1,4 +1,10 @@
 <?php
+/**
+ * FormRepository class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -8,8 +14,16 @@ namespace BlueFairy\Forms;
  */
 class FormRepository {
 
+	/**
+	 * The forms table, with this site's prefix.
+	 *
+	 * @var string
+	 */
 	private string $table;
 
+	/**
+	 * Resolve the table name for the current site.
+	 */
 	public function __construct() {
 		global $wpdb;
 		$this->table = $wpdb->prefix . 'bffrm_forms';
@@ -18,6 +32,7 @@ class FormRepository {
 	/**
 	 * Find a form by its numeric ID.
 	 *
+	 * @param int $id Form ID.
 	 * @return array<string, mixed>|null
 	 */
 	public function find( int $id ): ?array {
@@ -37,6 +52,7 @@ class FormRepository {
 	/**
 	 * Find a form by its slug.
 	 *
+	 * @param string $slug Form slug.
 	 * @return array<string, mixed>|null
 	 */
 	public function find_by_slug( string $slug ): ?array {
@@ -56,6 +72,8 @@ class FormRepository {
 	/**
 	 * Return all forms (for admin list).
 	 *
+	 * @param int $limit  Rows to return.
+	 * @param int $offset Rows to skip.
 	 * @return array<int, array<string, mixed>>
 	 */
 	public function all( int $limit = 200, int $offset = 0 ): array {
@@ -84,7 +102,8 @@ class FormRepository {
 	/**
 	 * Insert a new form row.
 	 *
-	 * @param array<string, mixed> $data
+	 * @param array<string, mixed> $data slug, title, config_json, status.
+	 * @return int The new row's ID.
 	 */
 	public function insert( array $data ): int {
 		global $wpdb;
@@ -106,7 +125,9 @@ class FormRepository {
 	/**
 	 * Update an existing form row.
 	 *
-	 * @param array<string, mixed> $data
+	 * @param int                  $id   Form ID.
+	 * @param array<string, mixed> $data Any of title, config_json, status.
+	 * @return bool False when there was nothing to update or the query failed.
 	 */
 	public function update( int $id, array $data ): bool {
 		global $wpdb;
@@ -139,11 +160,13 @@ class FormRepository {
 			[ '%d' ]
 		);
 
-		return $result !== false;
+		return false !== $result;
 	}
 
 	/**
 	 * Soft-delete a form by setting status to 'deleted'.
+	 *
+	 * @param int $id Form ID.
 	 */
 	public function delete( int $id ): bool {
 		global $wpdb;
@@ -156,6 +179,6 @@ class FormRepository {
 			[ '%d' ]
 		);
 
-		return $result !== false;
+		return false !== $result;
 	}
 }

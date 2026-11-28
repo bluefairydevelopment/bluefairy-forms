@@ -1,6 +1,4 @@
 <?php
-declare(strict_types=1);
-
 /**
  * Server-side render callback for the bluefairy/forms block.
  *
@@ -9,7 +7,11 @@ declare(strict_types=1);
  * @var array<string, mixed> $attributes Block attributes.
  * @var string               $content    Inner block content (unused).
  * @var \WP_Block            $block      Block instance.
+ *
+ * @package BlueFairy\Forms
  */
+
+declare(strict_types=1);
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;

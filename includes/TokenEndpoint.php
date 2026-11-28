@@ -1,4 +1,10 @@
 <?php
+/**
+ * TokenEndpoint class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -20,13 +26,24 @@ final class TokenEndpoint {
 	public const NAMESPACE = 'bffrm/v1';
 	public const LIMIT     = 30;
 
+	/**
+	 * Endpoint for these settings.
+	 *
+	 * @param Settings $settings The plugin settings (HMAC key, trusted proxies).
+	 */
 	public function __construct( private Settings $settings ) {
 	}
 
+	/**
+	 * Hook routes() on rest_api_init.
+	 */
 	public function register(): void {
 		add_action( 'rest_api_init', [ $this, 'routes' ] );
 	}
 
+	/**
+	 * Register GET bffrm/v1/tokens/{form_id}, open to everyone.
+	 */
 	public function routes(): void {
 		register_rest_route(
 			self::NAMESPACE,
@@ -46,12 +63,19 @@ final class TokenEndpoint {
 		);
 	}
 
+	/**
+	 * The endpoint's URL for a form.
+	 *
+	 * @param int $form_id Form ID.
+	 */
 	public static function url( int $form_id ): string {
 		return rest_url( self::NAMESPACE . '/tokens/' . $form_id );
 	}
 
 	/**
-	 * @param \WP_REST_Request $request
+	 * A fresh nonce and time token for the requested form, uncached.
+	 *
+	 * @param \WP_REST_Request $request The request (form_id).
 	 */
 	public function tokens( $request ): \WP_REST_Response {
 		PageCache::bypass();
@@ -78,6 +102,9 @@ final class TokenEndpoint {
 
 	/**
 	 * Count this address's requests in the current minute; true past LIMIT.
+	 *
+	 * @param string $ip  The client address.
+	 * @param string $key The HMAC key ('' hashes with plain SHA-256).
 	 */
 	public static function over_limit( string $ip, string $key ): bool {
 		$hash  = '' !== $key ? hash_hmac( 'sha256', $ip, $key ) : hash( 'sha256', $ip );
@@ -88,6 +115,11 @@ final class TokenEndpoint {
 		return $count > self::LIMIT;
 	}
 
+	/**
+	 * Mark a response uncacheable.
+	 *
+	 * @param \WP_REST_Response $response The response.
+	 */
 	private static function no_store( \WP_REST_Response $response ): \WP_REST_Response {
 		$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0, private' );
 		$response->header( 'Expires', 'Wed, 11 Jan 1984 05:00:00 GMT' );

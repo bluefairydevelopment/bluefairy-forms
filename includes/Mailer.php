@@ -1,4 +1,10 @@
 <?php
+/**
+ * Mailer class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -8,8 +14,18 @@ namespace BlueFairy\Forms;
  */
 class Mailer {
 
+	/**
+	 * The plugin settings (notification email).
+	 *
+	 * @var Settings
+	 */
 	private Settings $settings;
 
+	/**
+	 * Mailer for these settings.
+	 *
+	 * @param Settings $settings The plugin settings.
+	 */
 	public function __construct( Settings $settings ) {
 		$this->settings = $settings;
 	}
@@ -19,7 +35,7 @@ class Mailer {
 	 *
 	 * @param array<string, mixed> $form        The form row from bffrm_forms.
 	 * @param array<string, mixed> $payload     Sanitized POST fields.
-	 * @param int                  $submission_id
+	 * @param int                  $submission_id The stored submission's ID.
 	 */
 	public function notify_admin( array $form, array $payload, int $submission_id ): void {
 		$to = (string) $this->settings->get( 'notification_email', get_option( 'admin_email' ) );
@@ -103,7 +119,7 @@ class Mailer {
 	 * characters wp_mail() splits or parses on (, ; < > "), and is capped at
 	 * 100 characters. PHPMailer encodes a non-ASCII name.
 	 *
-	 * @param array<string, mixed> $payload
+	 * @param array<string, mixed> $payload Sanitized POST fields.
 	 */
 	public static function reply_to( array $payload ): string {
 		$email = is_scalar( $payload['email'] ?? null ) ? trim( (string) $payload['email'] ) : '';

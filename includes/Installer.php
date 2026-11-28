@@ -1,4 +1,10 @@
 <?php
+/**
+ * Installer class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -133,7 +139,7 @@ class Installer {
 		if ( $current < 3 ) {
 			// v2 → v3: make ip_hash nullable to support GDPR erasure.
 			$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-				"ALTER TABLE `{$wpdb->prefix}bffrm_submissions` MODIFY COLUMN `ip_hash` char(64) DEFAULT NULL"
+				"ALTER TABLE `{$wpdb->prefix}bffrm_submissions` MODIFY COLUMN `ip_hash` char(64) DEFAULT NULL" // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- the v2 to v3 migration of the plugin's own table; dbDelta() cannot change nullability.
 			);
 		}
 	}
@@ -156,7 +162,7 @@ class Installer {
 		}
 
 		$key = bin2hex( random_bytes( 32 ) );
-		add_option( 'bffrm_ip_hmac_key', $key, '', false ); // non-autoloaded
+		add_option( 'bffrm_ip_hmac_key', $key, '', false ); // Non-autoloaded.
 	}
 
 	/**

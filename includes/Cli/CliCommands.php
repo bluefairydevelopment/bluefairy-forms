@@ -1,4 +1,10 @@
 <?php
+/**
+ * CliCommands class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms\Cli;
@@ -45,7 +51,7 @@ class CliCommands {
 
 		// WP-CLI 2.x Formatter implodes raw arrays for 'ids' format, producing 'Array'.
 		// Handle ids explicitly so space-separated IDs are returned correctly.
-		if ( $format === 'ids' ) {
+		if ( 'ids' === $format ) {
 			echo esc_html( implode( ' ', array_column( $forms, 'id' ) ) );
 			return;
 		}
@@ -67,7 +73,7 @@ class CliCommands {
 	 * @param array<int, string>    $args       Positional arguments.
 	 * @param array<string, string> $assoc_args Associative arguments.
 	 */
-	public function doctor( array $args, array $assoc_args ): void {
+	public function doctor( array $args, array $assoc_args ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the signature WP-CLI calls; doctor takes no arguments.
 		global $wpdb;
 
 		\WP_CLI::line( 'BlueFairy Forms — Doctor Report' );

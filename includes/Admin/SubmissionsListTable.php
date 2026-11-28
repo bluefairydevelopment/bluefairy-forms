@@ -1,4 +1,10 @@
 <?php
+/**
+ * SubmissionsListTable class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms\Admin;
@@ -18,9 +24,26 @@ if ( ! class_exists( 'WP_List_Table' ) ) {
  */
 class SubmissionsListTable extends \WP_List_Table {
 
+	/**
+	 * Where the rows come from.
+	 *
+	 * @var SubmissionRepository
+	 */
 	private SubmissionRepository $repo;
+
+	/**
+	 * One form's submissions, or 0 for all forms.
+	 *
+	 * @var int
+	 */
 	private int $form_id;
 
+	/**
+	 * Table of $form_id's submissions (0: all forms).
+	 *
+	 * @param SubmissionRepository $repo    Where the rows come from.
+	 * @param int                  $form_id One form's submissions, or 0 for all forms.
+	 */
 	public function __construct( SubmissionRepository $repo, int $form_id = 0 ) {
 		parent::__construct(
 			[
@@ -34,6 +57,8 @@ class SubmissionsListTable extends \WP_List_Table {
 	}
 
 	/**
+	 * The columns, by key.
+	 *
 	 * @return array<string, string>
 	 */
 	public function get_columns(): array {
@@ -48,6 +73,8 @@ class SubmissionsListTable extends \WP_List_Table {
 	}
 
 	/**
+	 * The sortable columns.
+	 *
 	 * @return array<string, array{0: string, 1: bool}>
 	 */
 	protected function get_sortable_columns(): array {
@@ -57,6 +84,9 @@ class SubmissionsListTable extends \WP_List_Table {
 		];
 	}
 
+	/**
+	 * Load one page of rows (50) and the pagination.
+	 */
 	public function prepare_items(): void {
 		$per_page = 50;
 		$page     = $this->get_pagenum();
@@ -77,22 +107,29 @@ class SubmissionsListTable extends \WP_List_Table {
 	}
 
 	/**
-	 * @param array<string, mixed> $item
+	 * A column with no method of its own: the value, escaped.
+	 *
+	 * @param mixed $item The row, an array<string, mixed> (mixed: WP_List_Table's signature).
+	 * @param mixed $column_name The column key.
 	 */
 	public function column_default( mixed $item, mixed $column_name ): string {
 		return esc_html( (string) ( $item[ $column_name ] ?? '' ) );
 	}
 
 	/**
-	 * @param array<string, mixed> $item
+	 * The email column ((no email) when empty).
+	 *
+	 * @param mixed $item The row, an array<string, mixed> (mixed: WP_List_Table's signature).
 	 */
 	public function column_email( mixed $item ): string {
 		$email = (string) ( $item['email'] ?? '' );
-		return $email !== '' ? esc_html( $email ) : '<em>' . esc_html__( '(no email)', 'bluefairy-forms' ) . '</em>';
+		return '' !== $email ? esc_html( $email ) : '<em>' . esc_html__( '(no email)', 'bluefairy-forms' ) . '</em>';
 	}
 
 	/**
-	 * @param array<string, mixed> $item
+	 * The status column, with a class per status.
+	 *
+	 * @param mixed $item The row, an array<string, mixed> (mixed: WP_List_Table's signature).
 	 */
 	public function column_status( mixed $item ): string {
 		$status = (string) ( $item['status'] ?? 'new' );
@@ -101,7 +138,9 @@ class SubmissionsListTable extends \WP_List_Table {
 	}
 
 	/**
-	 * @param array<string, mixed> $item
+	 * The View link to the submission's screen.
+	 *
+	 * @param mixed $item The row, an array<string, mixed> (mixed: WP_List_Table's signature).
 	 */
 	public function column_view( mixed $item ): string {
 		$url = admin_url( 'tools.php?page=bffrm-submissions&submission_id=' . (int) $item['id'] );
