@@ -109,7 +109,7 @@ add_filter( 'bffrm_submission_display_payload', fn( array $payload, array $submi
 
 // 1.2.0 — fields an add-on shows or hides per submission (Forms Pro's conditional fields).
 // Return false to leave a field out: it is not required, and nothing posted for it is stored or sent.
-add_filter( 'bffrm_field_active', fn( bool $active, array $field, array $post, array $config ) => $active, 10, 4 );
+add_filter( 'bffrm_field_active', fn( mixed $active, array $field, array $post, array $config ) => $active, 10, 4 );
 // Attributes of each field's wrapper element (name => value; names are reduced, values escaped):
 add_filter( 'bffrm_field_wrapper_attributes', fn( array $attributes, array $field, array $config, int $form_id ) => $attributes, 10, 4 );
 // Reasons to refuse saving a form config (one plain-text message each; empty to save):

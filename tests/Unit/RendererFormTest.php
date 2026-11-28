@@ -157,7 +157,7 @@ final class RendererFormTest extends TestCase {
 			]
 		);
 
-		$this->assertStringContainsString( '<div class="bffrm-field bffrm-field-radio" role="radiogroup" aria-labelledby="bffrm_label_size"><label id="bffrm_label_size">Size</label>', $html );
+		$this->assertStringContainsString( '<div class="bffrm-field bffrm-field-radio" role="radiogroup" aria-labelledby="bffrm_label_3_size"><label id="bffrm_label_3_size">Size</label>', $html );
 		$this->assertStringNotContainsString( 'for="bffrm_field_size"', $html, 'no label points at a control that does not exist' );
 		$this->assertStringContainsString( '<div class="bffrm-field bffrm-field-checkbox"><label aria-hidden="true">I agree<span class="bffrm-required" aria-hidden="true"> *</span></label><label class="bffrm-checkbox-label"><input type="checkbox" id="bffrm_field_ok"', $html );
 		$this->assertStringContainsString( '<div class="bffrm-field bffrm-field-text"><label for="bffrm_field_name">Name</label>', $html, 'control: other fields keep label for=' );

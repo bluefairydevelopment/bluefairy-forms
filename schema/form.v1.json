@@ -154,17 +154,26 @@
           "description": "Id of a field that comes before this one in fields."
         },
         "equals": {
-          "type": "string",
+          "type": [
+            "string",
+            "number"
+          ],
           "description": "Met when the field's value is exactly this text."
         },
         "not_equals": {
-          "type": "string",
+          "type": [
+            "string",
+            "number"
+          ],
           "description": "Met when the field's value is anything but this text (an empty field included)."
         },
         "in": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": [
+              "string",
+              "number"
+            ]
           },
           "minItems": 1,
           "description": "Met when the field's value is one of these."

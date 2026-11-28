@@ -202,7 +202,7 @@ class Renderer {
 		if ( 'radio' === $type ) {
 			// The question names the group: a label's for= cannot point at a group.
 			$defaults['role']            = 'radiogroup';
-			$defaults['aria-labelledby'] = 'bffrm_label_' . $id;
+			$defaults['aria-labelledby'] = 'bffrm_label_' . $form_id . '_' . $id;
 		}
 		$attributes = apply_filters(
 			'bffrm_field_wrapper_attributes',
@@ -214,7 +214,7 @@ class Renderer {
 
 		echo '<div' . self::attributes_html( is_array( $attributes ) ? $attributes : [] ) . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- attributes_html() escapes every name and value
 		if ( 'radio' === $type ) {
-			echo '<label id="' . esc_attr( 'bffrm_label_' . $id ) . '">' . esc_html( $label );
+			echo '<label id="' . esc_attr( 'bffrm_label_' . $form_id . '_' . $id ) . '">' . esc_html( $label );
 		} elseif ( 'checkbox' === $type ) {
 			// The box's own label (below) names it; this one is only seen.
 			echo '<label aria-hidden="true">' . esc_html( $label );

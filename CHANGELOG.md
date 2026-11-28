@@ -15,7 +15,7 @@
   `$config`, `$form_id`) for each field's wrapper element. Attribute names are
   reduced to lower-case letters, digits, `-`, `_` and `:`; names starting with
   `on` and values that are not strings or numbers are dropped; every value is
-  escaped. Without a callback the markup is unchanged.
+  escaped. The filter adds nothing by itself.
 - **`bffrm_validate_form_config`** filter (`[]`, `$config`) when a form is
   saved under Tools > BlueFairy Forms: a list of reasons refuses the save and
   is shown to the admin.
@@ -43,8 +43,9 @@
 - **Screen readers**: a radio group had no name (its label pointed at no
   control), so each option was read without its question; the group is now
   a `radiogroup` named by the label. A checkbox's label was read twice; the
-  visible heading above the box is now hidden from assistive technology,
-  and the box keeps its own label.
+  visible heading above the box is now hidden from assistive technology
+  (and no longer ticks the box when clicked), and the box keeps its own
+  label, which does.
 - **Saving a form under Tools > BlueFairy Forms**: an empty title was reported
   as "Invalid JSON in config."; it now says "Enter a title." (or "Enter a
   title and a slug." on Add New), and what was typed stays in the editor. On
