@@ -146,6 +146,36 @@ final class RendererFormTest extends TestCase {
 		$this->assertContains( 'file', Renderer::get_supported_types() );
 	}
 
+	public function test_a_radio_group_is_named_by_its_question_and_a_checkbox_is_labelled_once(): void {
+		$html = self::render(
+			[
+				'fields' => [
+					[ 'id' => 'size', 'type' => 'radio', 'label' => 'Size', 'options' => [ 'S', 'M' ] ],
+					[ 'id' => 'ok', 'type' => 'checkbox', 'label' => 'I agree', 'required' => true ],
+					[ 'id' => 'name', 'type' => 'text', 'label' => 'Name' ],
+				],
+			]
+		);
+
+		$this->assertStringContainsString( '<div class="bffrm-field bffrm-field-radio" role="radiogroup" aria-labelledby="bffrm_label_size"><label id="bffrm_label_size">Size</label>', $html );
+		$this->assertStringNotContainsString( 'for="bffrm_field_size"', $html, 'no label points at a control that does not exist' );
+		$this->assertStringContainsString( '<div class="bffrm-field bffrm-field-checkbox"><label aria-hidden="true">I agree<span class="bffrm-required" aria-hidden="true"> *</span></label><label class="bffrm-checkbox-label"><input type="checkbox" id="bffrm_field_ok"', $html );
+		$this->assertStringContainsString( '<div class="bffrm-field bffrm-field-text"><label for="bffrm_field_name">Name</label>', $html, 'control: other fields keep label for=' );
+	}
+
+	public function test_a_validation_error_names_the_field_by_its_label(): void {
+		$config = [ 'fields' => [ [ 'id' => 'budget', 'type' => 'number', 'label' => 'Budget & timing' ], [ 'id' => 'plain', 'type' => 'text' ] ] ];
+
+		$_GET = [ 'bffrm_error' => 'validation', 'field' => 'budget' ];
+		$this->assertStringContainsString( 'Please check the &quot;Budget &amp; timing&quot; field and try again.', self::render( $config ), 'the label, escaped once' );
+
+		$_GET = [ 'bffrm_error' => 'validation', 'field' => 'plain' ];
+		$this->assertStringContainsString( 'Please check the &quot;plain&quot; field and try again.', self::render( $config ), 'no label: the id' );
+
+		$_GET = [ 'bffrm_error' => 'validation', 'field' => 'gone' ];
+		$this->assertStringContainsString( 'Please check the &quot;gone&quot; field and try again.', self::render( $config ), 'not a field of the form: the id' );
+	}
+
 	public function test_a_form_without_file_fields_is_not_multipart_and_no_script_is_queued_for_ajax(): void {
 		$GLOBALS['bffrm_test_doing_ajax'] = true;
 

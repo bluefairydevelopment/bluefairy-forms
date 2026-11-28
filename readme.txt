@@ -97,6 +97,9 @@ The address that connected to your server. Forwarding headers are written by who
 * Improved: when a form cannot be saved (invalid JSON, or a rule an add-on refuses), the editor keeps what you typed and lists the reasons, instead of going back to the saved version.
 * Fix: an answer containing an apostrophe or a backslash (for example the option "Don't know") was refused as invalid.
 * Fix: a deleted form no longer stays in the forms list.
+* Fix: a validation error names the field by its label, not its id.
+* Fix: screen readers now hear a radio group's question with each option, and a checkbox's label once instead of twice.
+* Fix: saving a form without a title says "Enter a title." instead of "Invalid JSON in config.", and keeps what you typed.
 
 = 1.1.10 =
 * Fix: with BlueFairy Forms Pro 1.0.6 or earlier active, the Trusted Proxies setting (new in 1.1.9) was not saved: that version of Pro kept the old stored value. It saves now, whichever Forms Pro is active.

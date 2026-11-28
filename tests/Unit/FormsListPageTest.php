@@ -138,7 +138,7 @@ final class FormsListPageTest extends TestCase {
 		$this->assertNull( $redirect );
 		$this->assertSame( [], self::form_inserts() );
 		$this->assertStringContainsString(
-			'<div class="notice notice-error"><p>The form was not saved:</p><ul><li>Field &quot;b&quot;: show_if names a later field &lt;a&gt;.</li><li>7</li></ul></div>',
+			'<div class="notice notice-error" role="alert"><p>The form was not saved:</p><ul><li>Field &quot;b&quot;: show_if names a later field &lt;a&gt;.</li><li>7</li></ul></div>',
 			$html,
 			'escaped; an empty reason and a non-scalar are dropped'
 		);
@@ -161,14 +161,17 @@ final class FormsListPageTest extends TestCase {
 		$this->assertNotNull( $redirect, 'only a list of reasons refuses' );
 	}
 
-	public function test_add_new_without_a_title_or_slug_shows_an_empty_editor(): void {
+	public function test_add_new_without_a_title_or_slug_says_so_and_keeps_the_typing(): void {
 		$_GET  = [ 'bffrm_action' => 'new' ];
 		$_POST = [ 'bffrm_save_form' => '1', 'bffrm_title' => '', 'bffrm_slug' => 'quote', 'bffrm_config' => self::VALID ];
 
 		[ $html ] = self::page();
 
 		$this->assertSame( [], self::form_inserts() );
-		$this->assertStringContainsString( '&quot;message&quot;', $html );
+		$this->assertStringContainsString( '<div class="notice notice-error" role="alert"><p>Enter a title and a slug.</p></div>', $html );
+		$this->assertStringContainsString( 'id="bffrm_slug" name="bffrm_slug" value="quote"', $html );
+		$this->assertStringContainsString( '&quot;id&quot;: &quot;a&quot;', $html, 'the typed config, not the starter one' );
+		$this->assertStringNotContainsString( '&quot;message&quot;', $html );
 	}
 
 	public function test_edit_a_form_that_does_not_exist(): void {
@@ -208,30 +211,39 @@ final class FormsListPageTest extends TestCase {
 		$this->assertSame( [ 'id' => 4 ], $GLOBALS['wpdb']->updates[0][2] );
 	}
 
-	public function test_an_invalid_or_untitled_edit_is_not_saved(): void {
+	public function test_an_invalid_or_untitled_edit_is_not_saved_and_the_typing_is_kept(): void {
 		$GLOBALS['wpdb']->row = [ 'id' => 4, 'title' => 'Contact', 'slug' => 'contact', 'config_json' => '{"fields":[]}' ];
 		$_GET                 = [ 'bffrm_action' => 'edit', 'form_id' => '4' ];
 
-		foreach ( [ [ 'Contact', '{oops' ], [ '', self::VALID ] ] as [ $title, $config ] ) {
-			$_POST    = [ 'bffrm_save_form' => '1', 'bffrm_title' => $title, 'bffrm_config' => $config ];
-			[ $html ] = self::page();
-			$this->assertStringContainsString( 'Invalid JSON in config.', $html );
-			$this->assertSame( [], $GLOBALS['wpdb']->updates );
-			$this->assertStringContainsString( '&quot;fields&quot;: []', $html, 'the stored config is shown again' );
-		}
+		$_POST    = [ 'bffrm_save_form' => '1', 'bffrm_title' => 'Renamed', 'bffrm_config' => '{oops' ];
+		[ $html ] = self::page();
+		$this->assertStringContainsString( '<div class="notice notice-error" role="alert"><p>Invalid JSON in config.</p></div>', $html );
+		$this->assertStringContainsString( '>{oops</textarea>', $html );
+		$this->assertStringContainsString( 'value="Renamed"', $html, 'the new title is kept' );
+
+		$_POST    = [ 'bffrm_save_form' => '1', 'bffrm_title' => '', 'bffrm_config' => self::VALID ];
+		[ $html ] = self::page();
+		$this->assertStringContainsString( '<div class="notice notice-error" role="alert"><p>Enter a title.</p></div>', $html );
+		$this->assertStringNotContainsString( 'Invalid JSON', $html );
+		$this->assertStringContainsString( '&quot;id&quot;: &quot;a&quot;', $html );
+		$this->assertStringContainsString( 'value="Contact"', $html, 'an empty title shows the stored one' );
+
+		$this->assertSame( [], $GLOBALS['wpdb']->updates );
 	}
 
 	public function test_a_refused_edit_is_not_saved_and_the_editor_keeps_the_posted_config(): void {
 		self::refuse( 'Field "b": show_if names an unknown field "zz".' );
 		$GLOBALS['wpdb']->row = [ 'id' => 4, 'title' => 'Contact', 'slug' => 'contact', 'config_json' => '{"fields":[]}' ];
 		$_GET                 = [ 'bffrm_action' => 'edit', 'form_id' => '4' ];
-		$_POST                = [ 'bffrm_save_form' => '1', 'bffrm_title' => 'Contact', 'bffrm_config' => self::VALID ];
+		$_POST                = [ 'bffrm_save_form' => '1', 'bffrm_title' => 'Contact us', 'bffrm_config' => self::VALID ];
 
 		[ $html, $redirect ] = self::page();
 
 		$this->assertNull( $redirect );
 		$this->assertSame( [], $GLOBALS['wpdb']->updates );
 		$this->assertStringContainsString( '<li>Field &quot;b&quot;: show_if names an unknown field &quot;zz&quot;.</li>', $html );
+		$this->assertStringContainsString( '<div class="notice notice-error" role="alert"><p>The form was not saved:</p>', $html );
+		$this->assertStringContainsString( 'value="Contact us"', $html, 'the new title is kept too' );
 		$this->assertStringContainsString( '&quot;id&quot;: &quot;a&quot;', $html );
 		$this->assertStringNotContainsString( '&quot;fields&quot;: []', $html );
 	}

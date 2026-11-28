@@ -90,7 +90,7 @@ class FormsListPage {
 				// Validate JSON.
 				$decoded = json_decode( $config, true );
 				if ( ! is_array( $decoded ) ) {
-					echo '<div class="notice notice-error"><p>' . esc_html__( 'Invalid JSON in config.', 'bluefairy-forms' ) . '</p></div>';
+					echo '<div class="notice notice-error" role="alert"><p>' . esc_html__( 'Invalid JSON in config.', 'bluefairy-forms' ) . '</p></div>';
 				} elseif ( ! $this->refuse_config( $decoded ) ) {
 					$repo = new FormRepository();
 					$id   = $repo->insert(
@@ -104,6 +104,9 @@ class FormsListPage {
 					wp_safe_redirect( admin_url( 'tools.php?page=bffrm-forms&bffrm_msg=created' ) );
 					exit;
 				}
+				$posted = [ $title, $slug, $config ];
+			} else {
+				echo '<div class="notice notice-error" role="alert"><p>' . esc_html__( 'Enter a title and a slug.', 'bluefairy-forms' ) . '</p></div>';
 				$posted = [ $title, $slug, $config ];
 			}
 		}
@@ -130,6 +133,7 @@ class FormsListPage {
 			return;
 		}
 
+		$title_shown = $form['title'];
 		$config_json = $form['config_json'];
 
 		if ( ! empty( $_POST['bffrm_save_form'] ) ) {
@@ -139,8 +143,13 @@ class FormsListPage {
 			$config  = wp_unslash( (string) ( $_POST['bffrm_config'] ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON, validated via json_decode() below
 			$decoded = json_decode( $config, true );
 
-			if ( ! $title || ! is_array( $decoded ) ) {
-				echo '<div class="notice notice-error"><p>' . esc_html__( 'Invalid JSON in config.', 'bluefairy-forms' ) . '</p></div>';
+			if ( ! $title ) {
+				echo '<div class="notice notice-error" role="alert"><p>' . esc_html__( 'Enter a title.', 'bluefairy-forms' ) . '</p></div>';
+				$config_json = $config;
+			} elseif ( ! is_array( $decoded ) ) {
+				echo '<div class="notice notice-error" role="alert"><p>' . esc_html__( 'Invalid JSON in config.', 'bluefairy-forms' ) . '</p></div>';
+				$title_shown = $title;
+				$config_json = $config;
 			} elseif ( ! $this->refuse_config( $decoded ) ) {
 				$repo->update(
 					$form_id,
@@ -153,11 +162,12 @@ class FormsListPage {
 				wp_safe_redirect( admin_url( 'tools.php?page=bffrm-forms&bffrm_msg=updated' ) );
 				exit;
 			} else {
+				$title_shown = $title;
 				$config_json = $config;
 			}
 		}
 
-		$this->render_form_editor( $form['title'], $form['slug'] ?? '', $config_json, false );
+		$this->render_form_editor( $title_shown, $form['slug'] ?? '', $config_json, false );
 	}
 
 	/**
@@ -184,7 +194,7 @@ class FormsListPage {
 			return false;
 		}
 
-		echo '<div class="notice notice-error"><p>' . esc_html__( 'The form was not saved:', 'bluefairy-forms' ) . '</p><ul>';
+		echo '<div class="notice notice-error" role="alert"><p>' . esc_html__( 'The form was not saved:', 'bluefairy-forms' ) . '</p><ul>';
 		foreach ( $errors as $error ) {
 			echo '<li>' . esc_html( $error ) . '</li>';
 		}

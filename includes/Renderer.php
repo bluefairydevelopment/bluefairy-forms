@@ -119,7 +119,7 @@ class Renderer {
 		<div class="bffrm-wrap" id="bffrm-<?php echo esc_attr( (string) $form_id ); ?>">
 			<?php if ( $error ) : ?>
 				<div class="bffrm-error" role="alert">
-					<?php echo esc_html( self::error_message( $error, $field ) ); ?>
+					<?php echo esc_html( self::error_message( $error, $field, self::label_of( $config, $field ) ) ); ?>
 				</div>
 			<?php endif; ?>
 
@@ -198,16 +198,29 @@ class Renderer {
 		 * @param array<string, mixed>  $config     Decoded config_json.
 		 * @param int                   $form_id    Form being rendered.
 		 */
+		$defaults = [ 'class' => 'bffrm-field bffrm-field-' . $type ];
+		if ( 'radio' === $type ) {
+			// The question names the group: a label's for= cannot point at a group.
+			$defaults['role']            = 'radiogroup';
+			$defaults['aria-labelledby'] = 'bffrm_label_' . $id;
+		}
 		$attributes = apply_filters(
 			'bffrm_field_wrapper_attributes',
-			[ 'class' => 'bffrm-field bffrm-field-' . $type ],
+			$defaults,
 			$field,
 			$config,
 			$form_id
 		);
 
 		echo '<div' . self::attributes_html( is_array( $attributes ) ? $attributes : [] ) . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- attributes_html() escapes every name and value
-		echo '<label for="' . esc_attr( $field_id ) . '">' . esc_html( $label );
+		if ( 'radio' === $type ) {
+			echo '<label id="' . esc_attr( 'bffrm_label_' . $id ) . '">' . esc_html( $label );
+		} elseif ( 'checkbox' === $type ) {
+			// The box's own label (below) names it; this one is only seen.
+			echo '<label aria-hidden="true">' . esc_html( $label );
+		} else {
+			echo '<label for="' . esc_attr( $field_id ) . '">' . esc_html( $label );
+		}
 		if ( $required ) {
 			echo '<span class="bffrm-required" aria-hidden="true"> *</span>';
 		}
@@ -298,12 +311,33 @@ class Renderer {
 	}
 
 	/**
+	 * The label of the field whose id (sanitize_key form) is $field, for the
+	 * validation message: the visitor sees labels, not ids. '' when the form
+	 * has no such field or it has no label.
+	 *
+	 * @param array<mixed> $config Decoded config_json.
+	 * @param string       $field  Field id from the query string.
+	 */
+	private static function label_of( array $config, string $field ): string {
+		foreach ( self::fields( $config ) as $definition ) {
+			$id = $definition['id'] ?? '';
+			if ( '' !== $field && is_scalar( $id ) && sanitize_key( (string) $id ) === $field ) {
+				$label = $definition['label'] ?? '';
+				return is_scalar( $label ) ? trim( (string) $label ) : '';
+			}
+		}
+
+		return '';
+	}
+
+	/**
 	 * Human-readable error message for a given error code.
 	 *
 	 * @param string $error Error code from the query string.
 	 * @param string $field Field id named by a validation error.
+	 * @param string $label That field's label (the id when it has none).
 	 */
-	private static function error_message( string $error, string $field = '' ): string {
+	private static function error_message( string $error, string $field = '', string $label = '' ): string {
 		return match ( $error ) {
 			'nonce_fail'   => __( 'This form had expired, so your message was not sent. The form is ready again: please send it once more.', 'bluefairy-forms' ),
 			'expired'      => __( 'This page was open for too long, so your message was not sent. The form is ready again: please send it once more.', 'bluefairy-forms' ),
@@ -315,7 +349,7 @@ class Renderer {
 				? sprintf(
 					/* translators: %s: field label */
 					__( 'Please check the "%s" field and try again.', 'bluefairy-forms' ),
-					esc_html( $field )
+					'' !== $label ? $label : $field
 				)
 				: __( 'Please check the form fields and try again.', 'bluefairy-forms' ),
 			default => (string) apply_filters(

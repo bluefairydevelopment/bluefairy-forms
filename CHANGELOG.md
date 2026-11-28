@@ -38,6 +38,18 @@
   list-forms` and the form count), marked "deleted", with Edit and Delete
   links that no longer worked. A deleted form is still kept for its
   submissions, but it is no longer listed.
+- **A validation error named the field by its id** ("reason_other") instead
+  of the label the visitor sees; it now uses the label, escaped once.
+- **Screen readers**: a radio group had no name (its label pointed at no
+  control), so each option was read without its question; the group is now
+  a `radiogroup` named by the label. A checkbox's label was read twice; the
+  visible heading above the box is now hidden from assistive technology,
+  and the box keeps its own label.
+- **Saving a form under Tools > BlueFairy Forms**: an empty title was reported
+  as "Invalid JSON in config."; it now says "Enter a title." (or "Enter a
+  title and a slug." on Add New), and what was typed stays in the editor. On
+  Edit, a renamed title is kept after a refused save. These notices are
+  announced to screen readers (`role="alert"`).
 
 ## [1.1.10] — 2026-10-04
 
