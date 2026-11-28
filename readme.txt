@@ -95,6 +95,8 @@ The address that connected to your server. Forwarding headers are written by who
 * New: hooks that let an add-on show or hide a form's fields depending on the visitor's other answers (used by BlueFairy Forms Pro 1.3.0 for conditional fields). A field an add-on hides is not required, and nothing sent for it is stored, e-mailed or passed on. Without such an add-on every field works exactly as before.
 * New: the form schema (`schema/form.v1.json`) describes the `show_if` field rule.
 * Improved: when a form cannot be saved (invalid JSON, or a rule an add-on refuses), the editor keeps what you typed and lists the reasons, instead of going back to the saved version.
+* Fix: an answer containing an apostrophe or a backslash (for example the option "Don't know") was refused as invalid.
+* Fix: a deleted form no longer stays in the forms list.
 
 = 1.1.10 =
 * Fix: with BlueFairy Forms Pro 1.0.6 or earlier active, the Trusted Proxies setting (new in 1.1.9) was not saved: that version of Pro kept the old stored value. It saves now, whichever Forms Pro is active.

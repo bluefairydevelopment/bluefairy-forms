@@ -28,6 +28,17 @@
   shows what was typed, with the title and slug, instead of the stored or
   starter config.
 
+### Fixed
+- **An answer with an apostrophe or a backslash failed validation.** A select
+  or radio option such as "Don't know" was refused, and such characters
+  counted twice against a field's maximum length, because the answer was
+  checked as WordPress hands it over (with added slashes) rather than as the
+  visitor typed it and as it is stored.
+- **Deleted forms stayed in the forms list** (and in `wp bluefairy-forms
+  list-forms` and the form count), marked "deleted", with Edit and Delete
+  links that no longer worked. A deleted form is still kept for its
+  submissions, but it is no longer listed.
+
 ## [1.1.10] — 2026-10-04
 
 ### Fixed

@@ -35,7 +35,9 @@ class Validator {
 			$id       = (string) ( $field['id'] ?? '' );
 			$type     = (string) ( $field['type'] ?? 'text' );
 			$required = (bool) ( $field['required'] ?? false );
-			$value    = isset( $post_data[ $id ] ) ? trim( (string) $post_data[ $id ] ) : '';
+			// WordPress slashes $_POST (wp_magic_quotes()): compare the answer
+			// itself, as SubmissionHandler stores it, not "Don\'t know".
+			$value = isset( $post_data[ $id ] ) ? trim( (string) wp_unslash( (string) $post_data[ $id ] ) ) : '';
 
 			// File fields: POST value is always empty; check $_FILES instead.
 			if ( 'file' === $type ) {

@@ -89,7 +89,7 @@ final class CliCommandsTest extends TestCase
             $GLOBALS['bffrm_test_cli']
         );
         $this->assertSame("SHOW TABLES LIKE 'wp_bffrm_forms'", $this->db->queries[0]);
-        $this->assertSame('SELECT COUNT(*) FROM `wp_bffrm_forms`', end($this->db->queries));
+        $this->assertSame("SELECT COUNT(*) FROM `wp_bffrm_forms` WHERE `status` <> 'deleted'", end($this->db->queries));
     }
 
     public function test_doctor_on_a_broken_install_names_each_problem_without_exiting(): void

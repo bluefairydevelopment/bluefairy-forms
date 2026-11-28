@@ -34,8 +34,8 @@ class Installer {
 	 * Run on plugin deactivation.
 	 */
 	public function deactivate(): void {
+		// The daily audit-log prune is this plugin's only cron event.
 		wp_clear_scheduled_hook( 'bffrm_prune_audit_log' );
-		// Nothing to unschedule — no cron events registered by this plugin (Lite).
 	}
 
 	/**

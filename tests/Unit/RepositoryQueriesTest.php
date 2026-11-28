@@ -56,7 +56,7 @@ final class RepositoryQueriesTest extends TestCase
         $this->db->results = [['id' => '2'], ['id' => '1']];
 
         $this->assertSame([['id' => '2'], ['id' => '1']], (new FormRepository())->all(20, 40));
-        $this->assertSame(['SELECT `id`, `slug`, `title`, `status`, `created_at`, `updated_at` FROM `wp_bffrm_forms` ORDER BY `id` DESC LIMIT 20 OFFSET 40'], $this->db->queries);
+        $this->assertSame(['SELECT `id`, `slug`, `title`, `status`, `created_at`, `updated_at` FROM `wp_bffrm_forms` WHERE `status` <> \'deleted\' ORDER BY `id` DESC LIMIT 20 OFFSET 40'], $this->db->queries);
 
         $this->db->results = null;
         $this->assertSame([], (new FormRepository())->all(), 'no rows (a failed query) is an empty list');
@@ -68,7 +68,7 @@ final class RepositoryQueriesTest extends TestCase
         $this->db->var = '7';
 
         $this->assertSame(7, (new FormRepository())->count());
-        $this->assertSame(['SELECT COUNT(*) FROM `wp_bffrm_forms`'], $this->db->queries);
+        $this->assertSame(["SELECT COUNT(*) FROM `wp_bffrm_forms` WHERE `status` <> 'deleted'"], $this->db->queries);
     }
 
     public function test_insert_sanitises_each_column_and_returns_the_new_id(): void

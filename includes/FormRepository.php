@@ -70,7 +70,9 @@ class FormRepository {
 	}
 
 	/**
-	 * Return all forms (for admin list).
+	 * Return the forms that are not deleted (for the admin list and WP-CLI).
+	 * A deleted form keeps its row, so its submissions still have a form, but
+	 * it is out of service and no longer listed.
 	 *
 	 * @param int $limit  Rows to return.
 	 * @param int $offset Rows to skip.
@@ -81,7 +83,7 @@ class FormRepository {
 
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
-				"SELECT `id`, `slug`, `title`, `status`, `created_at`, `updated_at` FROM `{$this->table}` ORDER BY `id` DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT `id`, `slug`, `title`, `status`, `created_at`, `updated_at` FROM `{$this->table}` WHERE `status` <> 'deleted' ORDER BY `id` DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$limit,
 				$offset
 			),
@@ -92,11 +94,11 @@ class FormRepository {
 	}
 
 	/**
-	 * Total count of all forms.
+	 * How many forms are not deleted.
 	 */
 	public function count(): int {
 		global $wpdb;
-		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$this->table}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$this->table}` WHERE `status` <> 'deleted'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/**
