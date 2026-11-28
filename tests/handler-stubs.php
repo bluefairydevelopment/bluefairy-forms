@@ -29,6 +29,13 @@ function add_query_arg(...$args)
 }
 function wp_safe_redirect($location, $status = 302)
 {
+    $GLOBALS['bffrm_test_redirects'][] = (string) $location;
+
+    // tests/exit-probe.php: the redirect returns, so the handler's own exit runs.
+    if (! empty($GLOBALS['bffrm_redirect_returns'])) {
+        return true;
+    }
+
     throw new BFFRM_Test_Redirect((string) $location);
 }
 function wp_rand($min = 0, $max = 0) { return $max > 0 ? $max : 1; }
