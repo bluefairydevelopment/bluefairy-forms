@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<ruleset name="BlueFairy Forms">
+	<description>WordPress Coding Standards + strict types for BlueFairy Forms.</description>
+
+	<file>bluefairy-forms.php</file>
+	<file>uninstall.php</file>
+	<file>includes/</file>
+	<file>build/blocks/form/render.php</file>
+
+	<exclude-pattern>*/vendor/*</exclude-pattern>
+	<exclude-pattern>*/tests/*</exclude-pattern>
+	<exclude-pattern>*/node_modules/*</exclude-pattern>
+
+	<arg name="basepath" value="."/>
+	<arg name="extensions" value="php"/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+
+	<!-- The plugin header says Requires PHP: 8.1. -->
+	<config name="testVersion" value="8.1-"/>
+	<rule ref="PHPCompatibilityWP"/>
+
+	<rule ref="WordPress">
+		<exclude name="Universal.Arrays.DisallowShortArraySyntax"/>
+		<exclude name="WordPress.Files.FileName"/>
+	</rule>
+
+	<rule ref="Generic.PHP.RequireStrictTypes"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="bluefairy-forms"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="bffrm"/>
+				<element value="bluefairy_forms"/>
+				<element value="BlueFairy\Forms"/>
+				<element value="BFFRM"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.DB.PreparedSQL"/>
+	<rule ref="WordPress.DB.DirectDatabaseQuery">
+		<properties>
+			<property name="customCacheGetFunctions" type="array">
+				<element value="wp_cache_get"/>
+			</property>
+		</properties>
+	</rule>
+</ruleset>

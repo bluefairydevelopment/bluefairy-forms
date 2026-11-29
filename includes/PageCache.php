@@ -1,4 +1,10 @@
 <?php
+/**
+ * PageCache class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -15,52 +21,56 @@ namespace BlueFairy\Forms;
  * covered by the form's own script, which fetches fresh tokens on load
  * (TokenEndpoint).
  */
-final class PageCache
-{
-    public static function register(): void
-    {
-        add_action('template_redirect', [self::class, 'maybe_bypass'], 0);
-    }
+final class PageCache {
 
-    /**
-     * On template_redirect, before any output: the queried post shows a form
-     * (the shortcode or the block) — mark the response uncacheable.
-     */
-    public static function maybe_bypass(): void
-    {
-        if (! is_singular()) {
-            return;
-        }
+	/**
+	 * Hook maybe_bypass() on template_redirect, first (priority 0).
+	 */
+	public static function register(): void {
+		add_action( 'template_redirect', [ self::class, 'maybe_bypass' ], 0 );
+	}
 
-        $post = get_queried_object();
-        if (! $post instanceof \WP_Post) {
-            return;
-        }
+	/**
+	 * On template_redirect, before any output: the queried post shows a form
+	 * (the shortcode or the block) — mark the response uncacheable.
+	 */
+	public static function maybe_bypass(): void {
+		if ( ! is_singular() ) {
+			return;
+		}
 
-        if (self::has_form((string) $post->post_content)) {
-            self::bypass();
-        }
-    }
+		$post = get_queried_object();
+		if ( ! $post instanceof \WP_Post ) {
+			return;
+		}
 
-    public static function has_form(string $content): bool
-    {
-        return has_shortcode($content, 'bluefairy_form') || has_block('bluefairy/forms', $content);
-    }
+		if ( self::has_form( (string) $post->post_content ) ) {
+			self::bypass();
+		}
+	}
 
-    /**
-     * Mark this response uncacheable. Also called when a form renders
-     * (a widget, a template part, another plugin's output): the constant still
-     * reaches the page caches, which read it when the page is finished; the
-     * headers only if none have been sent yet.
-     */
-    public static function bypass(): void
-    {
-        if (! defined('DONOTCACHEPAGE')) {
-            define('DONOTCACHEPAGE', true);
-        }
+	/**
+	 * Does this content show a form (the shortcode or the block)?
+	 *
+	 * @param string $content Post content.
+	 */
+	public static function has_form( string $content ): bool {
+		return has_shortcode( $content, 'bluefairy_form' ) || has_block( 'bluefairy/forms', $content );
+	}
 
-        if (! headers_sent()) {
-            nocache_headers();
-        }
-    }
+	/**
+	 * Mark this response uncacheable. Also called when a form renders
+	 * (a widget, a template part, another plugin's output): the constant still
+	 * reaches the page caches, which read it when the page is finished; the
+	 * headers only if none have been sent yet.
+	 */
+	public static function bypass(): void {
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the constant page-cache plugins read; its name is theirs.
+		}
+
+		if ( ! headers_sent() ) {
+			nocache_headers();
+		}
+	}
 }

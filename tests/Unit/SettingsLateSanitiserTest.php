@@ -83,7 +83,7 @@ final class SettingsLateSanitiserTest extends TestCase
     public function test_the_filter_is_registered_last_with_the_original_value(): void
     {
         $source = (string) file_get_contents(dirname(__DIR__, 2) . '/includes/Settings.php');
-        $this->assertStringContainsString("add_filter('sanitize_option_bffrm_settings', [self::class, 'keep_own_keys'], PHP_INT_MAX, 3);", $source);
+        $this->assertStringContainsString("add_filter( 'sanitize_option_bffrm_settings', [ self::class, 'keep_own_keys' ], PHP_INT_MAX, 3 );", $source);
         $this->assertStringContainsString('Settings::register();', (string) file_get_contents(dirname(__DIR__, 2) . '/includes/Plugin.php'));
     }
 

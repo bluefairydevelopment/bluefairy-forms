@@ -36,6 +36,6 @@ final class RendererFieldsTest extends TestCase
     {
         $source = (string) file_get_contents(dirname(__DIR__, 2) . '/includes/Renderer.php');
         $this->assertSame(1, substr_count($source, "\$config['fields']"), 'read once, inside fields()');
-        $this->assertSame(2, substr_count($source, 'self::fields('));
+        $this->assertSame(3, substr_count($source, 'self::fields('));
     }
 }

@@ -10,7 +10,7 @@ declare(strict_types=1);
 
 final class BFFRM_Test_Redirect extends RuntimeException {}
 
-function wp_get_referer() { return 'https://example.test/contact/'; }
+function wp_get_referer() { return array_key_exists('bffrm_test_referer', $GLOBALS) ? $GLOBALS['bffrm_test_referer'] : 'https://example.test/contact/'; }
 function home_url($path = '') { return 'https://example.test' . $path; }
 function wp_validate_redirect($location, $fallback = '') { return str_starts_with((string) $location, 'https://example.test') ? $location : $fallback; }
 function esc_url_raw($url) { return (string) $url; }
@@ -29,9 +29,16 @@ function add_query_arg(...$args)
 }
 function wp_safe_redirect($location, $status = 302)
 {
+    $GLOBALS['bffrm_test_redirects'][] = (string) $location;
+
+    // tests/exit-probe.php: the redirect returns, so the handler's own exit runs.
+    if (! empty($GLOBALS['bffrm_redirect_returns'])) {
+        return true;
+    }
+
     throw new BFFRM_Test_Redirect((string) $location);
 }
-function wp_rand($min = 0, $max = 0) { return $max > 0 ? $max : 1; }
+function wp_rand($min = 0, $max = 0) { return $GLOBALS['bffrm_test_rand'] ?? ($max > 0 ? $max : 1); }
 function current_user_can($cap, ...$args) { return ! empty($GLOBALS['bffrm_test_caps'][$cap]); }
 function wp_nonce_field($action = -1, $name = '_wpnonce', $referer = true, $display = true) { echo '<input type="hidden" name="' . $name . '" value="nonce-' . $action . '">'; }
 function checked($checked, $current = true, $display = true) { $out = (string) $checked === (string) $current ? ' checked' : ''; if ($display) { echo $out; } return $out; }

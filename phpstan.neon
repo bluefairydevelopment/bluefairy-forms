@@ -40,6 +40,6 @@ parameters:
     # (here a non-empty array), but a third-party callback can return an empty
     # array, so the `! empty($payload)` guard is real and stays.
     -
-      identifier: ternary.alwaysTrue
+      identifier: ternary.elseUnreachable
       path: includes/SubmissionHandler.php
       count: 1

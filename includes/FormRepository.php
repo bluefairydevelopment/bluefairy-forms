@@ -1,4 +1,10 @@
 <?php
+/**
+ * FormRepository class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms;
@@ -6,164 +12,175 @@ namespace BlueFairy\Forms;
 /**
  * CRUD operations for the bffrm_forms table.
  */
-class FormRepository
-{
-    private string $table;
+class FormRepository {
 
-    public function __construct()
-    {
-        global $wpdb;
-        $this->table = $wpdb->prefix . 'bffrm_forms';
-    }
+	/**
+	 * The forms table, with this site's prefix.
+	 *
+	 * @var string
+	 */
+	private string $table;
 
-    /**
-     * Find a form by its numeric ID.
-     *
-     * @return array<string, mixed>|null
-     */
-    public function find(int $id): ?array
-    {
-        global $wpdb;
+	/**
+	 * Resolve the table name for the current site.
+	 */
+	public function __construct() {
+		global $wpdb;
+		$this->table = $wpdb->prefix . 'bffrm_forms';
+	}
 
-        $row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            $wpdb->prepare(
-                "SELECT * FROM `{$this->table}` WHERE `id` = %d AND `status` = 'active' LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-                $id
-            ),
-            ARRAY_A
-        );
+	/**
+	 * Find a form by its numeric ID.
+	 *
+	 * @param int $id Form ID.
+	 * @return array<string, mixed>|null
+	 */
+	public function find( int $id ): ?array {
+		global $wpdb;
 
-        return is_array($row) ? $row : null;
-    }
+		$row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				"SELECT * FROM `{$this->table}` WHERE `id` = %d AND `status` = 'active' LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$id
+			),
+			ARRAY_A
+		);
 
-    /**
-     * Find a form by its slug.
-     *
-     * @return array<string, mixed>|null
-     */
-    public function find_by_slug(string $slug): ?array
-    {
-        global $wpdb;
+		return is_array( $row ) ? $row : null;
+	}
 
-        $row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            $wpdb->prepare(
-                "SELECT * FROM `{$this->table}` WHERE `slug` = %s AND `status` = 'active' LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-                $slug
-            ),
-            ARRAY_A
-        );
+	/**
+	 * Find a form by its slug.
+	 *
+	 * @param string $slug Form slug.
+	 * @return array<string, mixed>|null
+	 */
+	public function find_by_slug( string $slug ): ?array {
+		global $wpdb;
 
-        return is_array($row) ? $row : null;
-    }
+		$row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				"SELECT * FROM `{$this->table}` WHERE `slug` = %s AND `status` = 'active' LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$slug
+			),
+			ARRAY_A
+		);
 
-    /**
-     * Return all forms (for admin list).
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    public function all(int $limit = 200, int $offset = 0): array
-    {
-        global $wpdb;
+		return is_array( $row ) ? $row : null;
+	}
 
-        $rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            $wpdb->prepare(
-                "SELECT `id`, `slug`, `title`, `status`, `created_at`, `updated_at` FROM `{$this->table}` ORDER BY `id` DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-                $limit,
-                $offset
-            ),
-            ARRAY_A
-        );
+	/**
+	 * Return the forms that are not deleted (for the admin list and WP-CLI).
+	 * A deleted form keeps its row, so its submissions still have a form, but
+	 * it is out of service and no longer listed.
+	 *
+	 * @param int $limit  Rows to return.
+	 * @param int $offset Rows to skip.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function all( int $limit = 200, int $offset = 0 ): array {
+		global $wpdb;
 
-        return is_array($rows) ? $rows : [];
-    }
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				"SELECT `id`, `slug`, `title`, `status`, `created_at`, `updated_at` FROM `{$this->table}` WHERE `status` <> 'deleted' ORDER BY `id` DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$limit,
+				$offset
+			),
+			ARRAY_A
+		);
 
-    /**
-     * Total count of all forms.
-     */
-    public function count(): int
-    {
-        global $wpdb;
-        return (int) $wpdb->get_var("SELECT COUNT(*) FROM `{$this->table}`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-    }
+		return is_array( $rows ) ? $rows : [];
+	}
 
-    /**
-     * Insert a new form row.
-     *
-     * @param array<string, mixed> $data
-     */
-    public function insert(array $data): int
-    {
-        global $wpdb;
+	/**
+	 * How many forms are not deleted.
+	 */
+	public function count(): int {
+		global $wpdb;
+		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$this->table}` WHERE `status` <> 'deleted'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
 
-        $wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            $this->table,
-            [
-                'slug'        => sanitize_key($data['slug'] ?? ''),
-                'title'       => sanitize_text_field($data['title'] ?? ''),
-                'config_json' => $data['config_json'] ?? '{}',
-                'status'      => sanitize_key($data['status'] ?? 'active'),
-            ],
-            ['%s', '%s', '%s', '%s']
-        );
+	/**
+	 * Insert a new form row.
+	 *
+	 * @param array<string, mixed> $data slug, title, config_json, status.
+	 * @return int The new row's ID.
+	 */
+	public function insert( array $data ): int {
+		global $wpdb;
 
-        return (int) $wpdb->insert_id;
-    }
+		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$this->table,
+			[
+				'slug'        => sanitize_key( $data['slug'] ?? '' ),
+				'title'       => sanitize_text_field( $data['title'] ?? '' ),
+				'config_json' => $data['config_json'] ?? '{}',
+				'status'      => sanitize_key( $data['status'] ?? 'active' ),
+			],
+			[ '%s', '%s', '%s', '%s' ]
+		);
 
-    /**
-     * Update an existing form row.
-     *
-     * @param array<string, mixed> $data
-     */
-    public function update(int $id, array $data): bool
-    {
-        global $wpdb;
+		return (int) $wpdb->insert_id;
+	}
 
-        $update = [];
-        $format = [];
+	/**
+	 * Update an existing form row.
+	 *
+	 * @param int                  $id   Form ID.
+	 * @param array<string, mixed> $data Any of title, config_json, status.
+	 * @return bool False when there was nothing to update or the query failed.
+	 */
+	public function update( int $id, array $data ): bool {
+		global $wpdb;
 
-        if (array_key_exists('title', $data)) {
-            $update['title'] = sanitize_text_field($data['title']);
-            $format[]        = '%s';
-        }
-        if (array_key_exists('config_json', $data)) {
-            $update['config_json'] = $data['config_json'];
-            $format[]              = '%s';
-        }
-        if (array_key_exists('status', $data)) {
-            $update['status'] = sanitize_key($data['status']);
-            $format[]         = '%s';
-        }
+		$update = [];
+		$format = [];
 
-        if (empty($update)) {
-            return false;
-        }
+		if ( array_key_exists( 'title', $data ) ) {
+			$update['title'] = sanitize_text_field( $data['title'] );
+			$format[]        = '%s';
+		}
+		if ( array_key_exists( 'config_json', $data ) ) {
+			$update['config_json'] = $data['config_json'];
+			$format[]              = '%s';
+		}
+		if ( array_key_exists( 'status', $data ) ) {
+			$update['status'] = sanitize_key( $data['status'] );
+			$format[]         = '%s';
+		}
 
-        $result = $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            $this->table,
-            $update,
-            ['id' => $id],
-            $format,
-            ['%d']
-        );
+		if ( empty( $update ) ) {
+			return false;
+		}
 
-        return $result !== false;
-    }
+		$result = $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$this->table,
+			$update,
+			[ 'id' => $id ],
+			$format,
+			[ '%d' ]
+		);
 
-    /**
-     * Soft-delete a form by setting status to 'deleted'.
-     */
-    public function delete(int $id): bool
-    {
-        global $wpdb;
+		return false !== $result;
+	}
 
-        $result = $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            $this->table,
-            ['status' => 'deleted'],
-            ['id' => $id],
-            ['%s'],
-            ['%d']
-        );
+	/**
+	 * Soft-delete a form by setting status to 'deleted'.
+	 *
+	 * @param int $id Form ID.
+	 */
+	public function delete( int $id ): bool {
+		global $wpdb;
 
-        return $result !== false;
-    }
+		$result = $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$this->table,
+			[ 'status' => 'deleted' ],
+			[ 'id' => $id ],
+			[ '%s' ],
+			[ '%d' ]
+		);
+
+		return false !== $result;
+	}
 }

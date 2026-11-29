@@ -10,3 +10,8 @@
 # notes, not product. Last match wins: the second line re-includes the guide.
 /docs/*
 !/docs/*FeaturesGuide.pdf
+
+# Developer tooling (coverage gates), not product.
+/bin/
+/phpcs.xml.dist
+/phpunit.xml.dist

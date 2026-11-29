@@ -1,4 +1,10 @@
 <?php
+/**
+ * CliCommands class.
+ *
+ * @package BlueFairy\Forms
+ */
+
 declare(strict_types=1);
 
 namespace BlueFairy\Forms\Cli;
@@ -13,125 +19,123 @@ use BlueFairy\Forms\Settings;
  *   wp bluefairy-forms list-forms
  *   wp bluefairy-forms doctor
  */
-class CliCommands
-{
-    /**
-     * List all forms in the database.
-     *
-     * ## OPTIONS
-     *
-     * [--format=<format>]
-     * : Output format (table, json, csv, ids). Default: table.
-     *
-     * ## EXAMPLES
-     *
-     *     wp bluefairy-forms list-forms
-     *     wp bluefairy-forms list-forms --format=json
-     *
-     * @subcommand list-forms
-     *
-     * @param array<int, string>    $args       Positional arguments.
-     * @param array<string, string> $assoc_args Associative arguments.
-     */
-    public function list_forms(array $args, array $assoc_args): void
-    {
-        $format = $assoc_args['format'] ?? 'table';
-        $repo   = new FormRepository();
-        $forms  = $repo->all(500, 0);
+class CliCommands {
 
-        if (empty($forms)) {
-            \WP_CLI::line('No forms found.');
-            return;
-        }
+	/**
+	 * List all forms in the database.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--format=<format>]
+	 * : Output format (table, json, csv, ids). Default: table.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp bluefairy-forms list-forms
+	 *     wp bluefairy-forms list-forms --format=json
+	 *
+	 * @subcommand list-forms
+	 *
+	 * @param array<int, string>    $args       Positional arguments.
+	 * @param array<string, string> $assoc_args Associative arguments.
+	 */
+	public function list_forms( array $args, array $assoc_args ): void {
+		$format = $assoc_args['format'] ?? 'table';
+		$repo   = new FormRepository();
+		$forms  = $repo->all( 500, 0 );
 
-        // WP-CLI 2.x Formatter implodes raw arrays for 'ids' format, producing 'Array'.
-        // Handle ids explicitly so space-separated IDs are returned correctly.
-        if ($format === 'ids') {
-            echo esc_html( implode(' ', array_column($forms, 'id')) );
-            return;
-        }
+		if ( empty( $forms ) ) {
+			\WP_CLI::line( 'No forms found.' );
+			return;
+		}
 
-        \WP_CLI\Utils\format_items($format, $forms, ['id', 'title', 'slug', 'status', 'created_at']);
-    }
+		// WP-CLI 2.x Formatter implodes raw arrays for 'ids' format, producing 'Array'.
+		// Handle ids explicitly so space-separated IDs are returned correctly.
+		if ( 'ids' === $format ) {
+			echo esc_html( implode( ' ', array_column( $forms, 'id' ) ) );
+			return;
+		}
 
-    /**
-     * Run a health check on the BlueFairy Forms installation.
-     *
-     * Checks tables, options, and configuration.
-     *
-     * ## EXAMPLES
-     *
-     *     wp bluefairy-forms doctor
-     *
-     * @subcommand doctor
-     *
-     * @param array<int, string>    $args       Positional arguments.
-     * @param array<string, string> $assoc_args Associative arguments.
-     */
-    public function doctor(array $args, array $assoc_args): void
-    {
-        global $wpdb;
+		\WP_CLI\Utils\format_items( $format, $forms, [ 'id', 'title', 'slug', 'status', 'created_at' ] );
+	}
 
-        \WP_CLI::line('BlueFairy Forms — Doctor Report');
-        \WP_CLI::line('================================');
+	/**
+	 * Run a health check on the BlueFairy Forms installation.
+	 *
+	 * Checks tables, options, and configuration.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp bluefairy-forms doctor
+	 *
+	 * @subcommand doctor
+	 *
+	 * @param array<int, string>    $args       Positional arguments.
+	 * @param array<string, string> $assoc_args Associative arguments.
+	 */
+	public function doctor( array $args, array $assoc_args ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the signature WP-CLI calls; doctor takes no arguments.
+		global $wpdb;
 
-        $p      = $wpdb->prefix;
-        $tables = [
-            $p . 'bffrm_forms',
-            $p . 'bffrm_submissions',
-            $p . 'bffrm_rate_limits',
-            $p . 'bffrm_audit_log',
-        ];
+		\WP_CLI::line( 'BlueFairy Forms — Doctor Report' );
+		\WP_CLI::line( '================================' );
 
-        $all_ok = true;
+		$p      = $wpdb->prefix;
+		$tables = [
+			$p . 'bffrm_forms',
+			$p . 'bffrm_submissions',
+			$p . 'bffrm_rate_limits',
+			$p . 'bffrm_audit_log',
+		];
 
-        // Check tables exist.
-        foreach ($tables as $table) {
-            $exists = $wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $table)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            if ($exists === $table) {
-                \WP_CLI::success("Table exists: {$table}");
-            } else {
-                \WP_CLI::error("Table MISSING: {$table}", false);
-                $all_ok = false;
-            }
-        }
+		$all_ok = true;
 
-        // Check HMAC key.
-        $hmac_key = get_option('bffrm_ip_hmac_key', '');
-        if (! empty($hmac_key)) {
-            \WP_CLI::success('HMAC key is set (' . strlen((string) $hmac_key) . ' chars).');
-        } else {
-            \WP_CLI::error('HMAC key is missing. Run wp plugin deactivate bluefairy-forms && wp plugin activate bluefairy-forms to regenerate.', false);
-            $all_ok = false;
-        }
+		// Check tables exist.
+		foreach ( $tables as $table ) {
+			$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			if ( $exists === $table ) {
+				\WP_CLI::success( "Table exists: {$table}" );
+			} else {
+				\WP_CLI::error( "Table MISSING: {$table}", false );
+				$all_ok = false;
+			}
+		}
 
-        // Check settings.
-        $settings = get_option('bffrm_settings', false);
-        if (is_array($settings)) {
-            \WP_CLI::success('Settings option is present.');
-        } else {
-            \WP_CLI::error('Settings option is missing.', false);
-            $all_ok = false;
-        }
+		// Check HMAC key.
+		$hmac_key = get_option( 'bffrm_ip_hmac_key', '' );
+		if ( ! empty( $hmac_key ) ) {
+			\WP_CLI::success( 'HMAC key is set (' . strlen( (string) $hmac_key ) . ' chars).' );
+		} else {
+			\WP_CLI::error( 'HMAC key is missing. Run wp plugin deactivate bluefairy-forms && wp plugin activate bluefairy-forms to regenerate.', false );
+			$all_ok = false;
+		}
 
-        // Check Anti-Spam integration.
-        if (\BlueFairy\Forms\SpamChecker::antispam_active()) {
-            \WP_CLI::success('BlueFairy Anti-Spam is active — enhanced spam protection enabled.');
-        } else {
-            \WP_CLI::warning('BlueFairy Anti-Spam not active — using built-in fallback spam protection.');
-        }
+		// Check settings.
+		$settings = get_option( 'bffrm_settings', false );
+		if ( is_array( $settings ) ) {
+			\WP_CLI::success( 'Settings option is present.' );
+		} else {
+			\WP_CLI::error( 'Settings option is missing.', false );
+			$all_ok = false;
+		}
 
-        // Count forms.
-        $form_repo   = new FormRepository();
-        $form_count  = $form_repo->count();
-        \WP_CLI::line("Forms in database: {$form_count}");
+		// Check Anti-Spam integration.
+		if ( \BlueFairy\Forms\SpamChecker::antispam_active() ) {
+			\WP_CLI::success( 'BlueFairy Anti-Spam is active — enhanced spam protection enabled.' );
+		} else {
+			\WP_CLI::warning( 'BlueFairy Anti-Spam not active — using built-in fallback spam protection.' );
+		}
 
-        // Summary.
-        \WP_CLI::line('');
-        if ($all_ok) {
-            \WP_CLI::success('All checks passed.');
-        } else {
-            \WP_CLI::warning('Some checks failed — see errors above.');
-        }
-    }
+		// Count forms.
+		$form_repo  = new FormRepository();
+		$form_count = $form_repo->count();
+		\WP_CLI::line( "Forms in database: {$form_count}" );
+
+		// Summary.
+		\WP_CLI::line( '' );
+		if ( $all_ok ) {
+			\WP_CLI::success( 'All checks passed.' );
+		} else {
+			\WP_CLI::warning( 'Some checks failed — see errors above.' );
+		}
+	}
 }

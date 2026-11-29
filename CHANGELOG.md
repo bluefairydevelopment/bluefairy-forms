@@ -1,5 +1,57 @@
 # Changelog
 
+## [1.2.0] — 2026-11-28
+
+### Added
+- **`bffrm_field_active`** filter (`true`, `$field`, `$post`, `$config`), read
+  through `Validator::field_active()`. Only an explicit `false` switches a
+  field off for the submission. An inactive field is skipped by validation
+  before the required check and before `bffrm_validate_field`, and is left out
+  of the stored payload, so nothing posted for it is stored, passed to
+  `bffrm_submission_payload` or `bffrm_submission_created`, or e-mailed. An
+  inactive field with the id `email` is not the submission's address. With
+  no callback on the filter every field takes part, as before.
+- **`bffrm_field_wrapper_attributes`** filter (`$attributes`, `$field`,
+  `$config`, `$form_id`) for each field's wrapper element. Attribute names are
+  reduced to lower-case letters, digits, `-`, `_` and `:`; names starting with
+  `on` and values that are not strings or numbers are dropped; every value is
+  escaped. The filter adds nothing by itself.
+- **`bffrm_validate_form_config`** filter (`[]`, `$config`) when a form is
+  saved under Tools > BlueFairy Forms: a list of reasons refuses the save and
+  is shown to the admin.
+- **`show_if`** in `schema/form.v1.json`: one condition, or `match` (`all` or
+  `any`) with a list of `conditions`; operators `equals`, `not_equals`, `in`,
+  `filled` and `empty`. BlueFairy Forms itself ignores the rule.
+
+### Changed
+- When a form cannot be saved (invalid JSON or a refused config), the editor
+  shows what was typed, with the title and slug, instead of the stored or
+  starter config.
+
+### Fixed
+- **An answer with an apostrophe or a backslash failed validation.** A select
+  or radio option such as "Don't know" was refused, and such characters
+  counted twice against a field's maximum length, because the answer was
+  checked as WordPress hands it over (with added slashes) rather than as the
+  visitor typed it and as it is stored.
+- **Deleted forms stayed in the forms list** (and in `wp bluefairy-forms
+  list-forms` and the form count), marked "deleted", with Edit and Delete
+  links that no longer worked. A deleted form is still kept for its
+  submissions, but it is no longer listed.
+- **A validation error named the field by its id** ("reason_other") instead
+  of the label the visitor sees; it now uses the label, escaped once.
+- **Screen readers**: a radio group had no name (its label pointed at no
+  control), so each option was read without its question; the group is now
+  a `radiogroup` named by the label. A checkbox's label was read twice; the
+  visible heading above the box is now hidden from assistive technology
+  (and no longer ticks the box when clicked), and the box keeps its own
+  label, which does.
+- **Saving a form under Tools > BlueFairy Forms**: an empty title was reported
+  as "Invalid JSON in config."; it now says "Enter a title." (or "Enter a
+  title and a slug." on Add New), and what was typed stays in the editor. On
+  Edit, a renamed title is kept after a refused save. These notices are
+  announced to screen readers (`role="alert"`).
+
 ## [1.1.10] — 2026-10-04
 
 ### Fixed

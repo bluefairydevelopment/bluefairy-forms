@@ -126,3 +126,6 @@ if (! function_exists('absint')) {
 }
 require_once __DIR__ . '/payload-stubs.php';
 require_once __DIR__ . '/handler-stubs.php';
+require_once __DIR__ . '/probe-stubs.php';
+require_once __DIR__ . '/coverage-stubs.php';
+require_once __DIR__ . '/render-stubs.php';
