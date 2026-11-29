@@ -189,7 +189,7 @@ class FormsListPage {
 		 * @param array<mixed> $config Decoded config_json.
 		 */
 		$errors = apply_filters( 'bffrm_validate_form_config', [], $config );
-		$errors = array_values( array_filter( array_map( 'strval', is_array( $errors ) ? array_filter( $errors, 'is_scalar' ) : [] ), 'strlen' ) );
+		$errors = array_values( array_filter( array_map( 'strval', is_array( $errors ) ? array_filter( $errors, 'is_scalar' ) : [] ), static fn( string $message ): bool => '' !== $message ) );
 		if ( [] === $errors ) {
 			return false;
 		}
