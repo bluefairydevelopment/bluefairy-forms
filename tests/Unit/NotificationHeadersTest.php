@@ -42,6 +42,27 @@ final class NotificationHeadersTest extends TestCase
         $this->assertContains('Reply-To: Ada Lovelace <ada@example.test>', $headers);
     }
 
+    /**
+     * WPMAP-475: this is plain text, not HTML — "A & B" must stay "A & B",
+     * never "A &amp; B", and a multi-line answer must keep its line breaks.
+     */
+    public function test_the_notification_is_plain_text_not_html_escaped_and_keeps_line_breaks(): void
+    {
+        $settings = new Settings();
+        $data     = new \ReflectionProperty(Settings::class, 'data');
+        $data->setValue($settings, ['notification_email' => 'owner@example.test']);
+        (new Mailer($settings))->notify_admin(
+            ['id' => 3, 'title' => 'Sales & Support'],
+            ['message' => "Line one\nLine two"],
+            17
+        );
+        $mail = $GLOBALS['bffrm_test_mail'][0];
+
+        $this->assertStringContainsString('Sales & Support', $mail['subject'], 'not HTML-escaped');
+        $this->assertStringNotContainsString('&amp;', $mail['subject']);
+        $this->assertStringContainsString("Line one\nLine two", $mail['body'], 'the line break survives');
+    }
+
     public function test_first_and_last_name_when_there_is_no_name_field_and_the_address_alone_without_either(): void
     {
         $this->assertSame('Reply-To: Ada Lovelace <ada@example.test>', Mailer::reply_to(['first_name' => 'Ada', 'last_name' => 'Lovelace', 'email' => 'ada@example.test']));

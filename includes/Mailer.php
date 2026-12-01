@@ -47,12 +47,24 @@ class Mailer {
 			return;
 		}
 
-		$form_title = esc_html( (string) ( $form['title'] ?? 'Unknown Form' ) );
+		// WPMAP-475: this is a PLAIN-TEXT mail (Content-Type: text/plain
+		// below). esc_html() HTML-escapes for an HTML sink that doesn't
+		// exist here, so "A & B" arrived as "A &amp; B". sanitize_text_field()
+		// strips tags and control characters without adding entities — the
+		// right sanitizer for a value an admin typed into the form title
+		// field, going into a header-safe context (the Subject line) as
+		// well as the body.
+		$form_title = sanitize_text_field( (string) ( $form['title'] ?? 'Unknown Form' ) );
+		// Same reasoning for the site name: decode back any entities a
+		// theme or plugin's own 'bloginfo' filter may have added, since
+		// get_bloginfo()'s default 'raw' filter can be overridden by code
+		// we don't control.
+		$site_name = wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES );
 
 		$subject = sprintf(
 			// translators: %1$s is the site name, %2$s is the form title.
 			__( '[%1$s] New form submission: %2$s', 'bluefairy-forms' ),
-			get_bloginfo( 'name' ),
+			$site_name,
 			$form_title
 		);
 
@@ -68,7 +80,11 @@ class Mailer {
 		foreach ( $payload as $key => $value ) {
 			// PayloadValue, not (string): an add-on's structured value (a Forms
 			// Pro upload) printed "Array" with a PHP warning (WPMAP-147).
-			$body .= sanitize_text_field( (string) $key ) . ': ' . sanitize_text_field( PayloadValue::format( $value ) ) . "\n";
+			// sanitize_text_field() collapses a multi-line textarea answer
+			// to one line; sanitize_textarea_field() strips tags and
+			// control characters the same way but keeps \n and \r\n
+			// (WPMAP-475).
+			$body .= sanitize_text_field( (string) $key ) . ': ' . sanitize_textarea_field( PayloadValue::format( $value ) ) . "\n";
 		}
 
 		$admin_url = admin_url( 'tools.php?page=bffrm-submissions&submission_id=' . $submission_id );
