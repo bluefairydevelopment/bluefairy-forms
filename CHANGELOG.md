@@ -83,6 +83,15 @@
   `.github/`, `.gitignore`, `tests/`, `composer.json`, `composer.lock`,
   `phpstan.neon`, `CHANGELOG.md` and `SECURITY.md` — none of them shipped
   in the plugin a buyer or a WordPress.org reviewer actually installs.
+- **A form delete could fail with "headers already sent" on a host with
+  small or no output buffering (WPMAP-469).** The delete link's redirect
+  ran from inside the Tools screen's own page-render callback, which
+  WordPress invokes only after it has already sent the admin header.
+  Deleting now also runs on `admin_init`, before any output, so the
+  redirect happens before anything could have been sent; the existing
+  call stays in place too, as a harmless no-op for every other request.
+  (Saving a form still redirects from inside the page callback — not
+  changed in this release; tracked separately.)
 
 ## [1.1.10] — 2026-10-04
 

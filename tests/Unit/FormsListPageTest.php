@@ -275,6 +275,35 @@ final class FormsListPageTest extends TestCase {
 		$this->assertSame( [ 'status' => 'deleted' ], array_intersect_key( $GLOBALS['wpdb']->updates[0][1], [ 'status' => 1 ] ) );
 	}
 
+	/**
+	 * WPMAP-469: the same delete, run through the admin_init entry point —
+	 * proving it is wired to fire (and redirect) before any admin chrome
+	 * would have been printed, not only from inside render().
+	 */
+	public function test_maybe_handle_delete_early_deletes_and_redirects_on_this_screen(): void {
+		$_GET = [ 'page' => 'bffrm-forms', 'bffrm_action' => 'delete', 'form_id' => '4', '_wpnonce' => 'nonce-bffrm_delete_form' ];
+
+		try {
+			( new FormsListPage() )->maybe_handle_delete_early();
+			$this->fail( 'a matching delete request must redirect (and so exit)' );
+		} catch ( \BFFRM_Test_Redirect $r ) {
+			$this->assertSame( 'https://example.test/wp-admin/tools.php?page=bffrm-forms&bffrm_msg=deleted', $r->getMessage() );
+		}
+		$this->assertSame( [ 'status' => 'deleted' ], array_intersect_key( $GLOBALS['wpdb']->updates[0][1], [ 'status' => 1 ] ) );
+	}
+
+	/**
+	 * It must not run at all on every other admin screen — admin_init
+	 * fires on all of them, and this one only acts on its own page.
+	 */
+	public function test_maybe_handle_delete_early_does_nothing_on_a_different_screen(): void {
+		$_GET = [ 'page' => 'some-other-plugin', 'bffrm_action' => 'delete', 'form_id' => '4', '_wpnonce' => 'nonce-bffrm_delete_form' ];
+
+		( new FormsListPage() )->maybe_handle_delete_early();
+
+		$this->assertSame( [], $GLOBALS['wpdb']->updates, 'control: nothing deleted off this plugin\'s own screen' );
+	}
+
 	public function test_handle_delete_refuses_a_user_without_the_capability(): void {
 		$_GET   = [ 'bffrm_action' => 'delete', 'form_id' => '4', '_wpnonce' => 'nonce-bffrm_delete_form' ];
 		$method = new \ReflectionMethod( FormsListPage::class, 'handle_delete' );

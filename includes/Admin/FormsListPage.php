@@ -299,6 +299,25 @@ class FormsListPage {
 	}
 
 	/**
+	 * Run handle_delete() on admin_init, before WordPress prints any admin
+	 * chrome, instead of only from inside render() (WPMAP-469). render()
+	 * is a page callback, invoked after core has already sent the admin
+	 * header; a host with small or no output buffering would fail the
+	 * wp_safe_redirect() call there with "headers already sent". This is
+	 * scoped to this one screen and is purely additive: handle_delete()
+	 * already returns harmlessly on any request that doesn't match, so
+	 * calling it here and leaving the call inside render() is a safe
+	 * no-op double-check, not a behaviour change, for every other case.
+	 */
+	public function maybe_handle_delete_early(): void {
+		if ( ( $_GET['page'] ?? '' ) !== 'bffrm-forms' ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- which screen this is, not a state change; the nonce is verified inside handle_delete().
+			return;
+		}
+
+		$this->handle_delete();
+	}
+
+	/**
 	 * Delete a form from the list's Delete link (capability, then nonce).
 	 */
 	private function handle_delete(): void {
