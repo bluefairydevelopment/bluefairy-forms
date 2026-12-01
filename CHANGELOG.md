@@ -72,6 +72,17 @@
   unkeyed SHA-256 instead, silently weakening the rate-limit and
   duplicate-submission checks. The key is now generated the first time it
   is actually needed, not only at activation.
+- **WordPress.org submission readiness (WPMAP-473).** `ClientIp::in_range()`
+  silenced `inet_pton()` errors with `@`, which review guidelines flag on
+  sight; it now validates with `filter_var()` first, so invalid input is
+  refused before `inet_pton()` is ever called and no suppression is
+  needed. The anti-spam cross-promo notice's dismiss-click handler and the
+  form editor's CodeMirror initialiser were both printed as bare
+  `<script>` tags from PHP; both are now a registered script's inline
+  body (`wp_add_inline_script()`). `.distignore` now also excludes
+  `.github/`, `.gitignore`, `tests/`, `composer.json`, `composer.lock`,
+  `phpstan.neon`, `CHANGELOG.md` and `SECURITY.md` — none of them shipped
+  in the plugin a buyer or a WordPress.org reviewer actually installs.
 
 ## [1.1.10] — 2026-10-04
 

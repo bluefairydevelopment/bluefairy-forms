@@ -39,6 +39,7 @@ class AdminMenu {
 	public function register(): void {
 		add_action( 'admin_menu', [ $this, 'add_menu' ] );
 		add_action( 'admin_notices', [ $this, 'maybe_render_antispam_notice' ] );
+		add_action( 'admin_enqueue_scripts', [ $this, 'maybe_enqueue_antispam_notice_script' ] );
 		add_action( 'wp_ajax_bffrm_dismiss_notice', [ $this, 'ajax_dismiss_notice' ] );
 		add_filter( 'plugin_action_links_' . plugin_basename( BFFRM_FILE ), [ $this, 'add_upgrade_link' ] );
 	}
@@ -102,20 +103,29 @@ class AdminMenu {
 	}
 
 	/**
+	 * Whether the anti-spam cross-promo notice should show: the current
+	 * user could dismiss it, it hasn't been dismissed already, and the
+	 * Anti-Spam plugin isn't active. Shared by the notice itself and its
+	 * script enqueue (WPMAP-473), so the two can never disagree about
+	 * whether the notice is on screen.
+	 */
+	private function should_show_antispam_notice(): bool {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return false;
+		}
+
+		if ( get_transient( 'bffrm_antispam_notice_dismissed' ) ) {
+			return false;
+		}
+
+		return ! \BlueFairy\Forms\SpamChecker::antispam_active();
+	}
+
+	/**
 	 * Display a dismissible admin notice when Anti-Spam is not active.
 	 */
 	public function maybe_render_antispam_notice(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			return;
-		}
-
-		// Already dismissed?
-		if ( get_transient( 'bffrm_antispam_notice_dismissed' ) ) {
-			return;
-		}
-
-		// Anti-Spam is active?
-		if ( \BlueFairy\Forms\SpamChecker::antispam_active() ) {
+		if ( ! $this->should_show_antispam_notice() ) {
 			return;
 		}
 
@@ -139,23 +149,42 @@ class AdminMenu {
 				?>
 			</p>
 		</div>
-		<script>
-		(function () {
-			document.addEventListener('DOMContentLoaded', function () {
-				var notice = document.querySelector('.bffrm-antispam-notice');
-				if (!notice) return;
-				notice.addEventListener('click', function (e) {
-					if (e.target.classList.contains('notice-dismiss')) {
-						var url = notice.getAttribute('data-dismiss-url');
-						if (url) {
-							fetch(url, { method: 'POST', credentials: 'same-origin' });
-						}
-					}
-				});
-			});
-		}());
-		</script>
 		<?php
+	}
+
+	/**
+	 * Enqueue the notice's dismiss-click handler as a proper registered
+	 * script with an inline body (WPMAP-473), instead of a bare <script>
+	 * tag printed from PHP — which WordPress.org's Plugin Check flags on
+	 * sight regardless of what the script actually does. Hooked on
+	 * admin_enqueue_scripts, which fires on every admin screen the same way
+	 * admin_notices does, so should_show_antispam_notice() is checked at
+	 * the same point in the request either way and the two can't disagree.
+	 */
+	public function maybe_enqueue_antispam_notice_script(): void {
+		if ( ! $this->should_show_antispam_notice() ) {
+			return;
+		}
+
+		wp_register_script( 'bffrm-antispam-notice', '', [], BFFRM_VERSION, true );
+		wp_enqueue_script( 'bffrm-antispam-notice' );
+		wp_add_inline_script(
+			'bffrm-antispam-notice',
+			"(function () {\n"
+			. "\tdocument.addEventListener('DOMContentLoaded', function () {\n"
+			. "\t\tvar notice = document.querySelector('.bffrm-antispam-notice');\n"
+			. "\t\tif (!notice) return;\n"
+			. "\t\tnotice.addEventListener('click', function (e) {\n"
+			. "\t\t\tif (e.target.classList.contains('notice-dismiss')) {\n"
+			. "\t\t\t\tvar url = notice.getAttribute('data-dismiss-url');\n"
+			. "\t\t\t\tif (url) {\n"
+			. "\t\t\t\t\tfetch(url, { method: 'POST', credentials: 'same-origin' });\n"
+			. "\t\t\t\t}\n"
+			. "\t\t\t}\n"
+			. "\t\t});\n"
+			. "\t});\n"
+			. '}());'
+		);
 	}
 
 	/**

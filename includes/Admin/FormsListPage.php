@@ -253,6 +253,20 @@ class FormsListPage {
 		wp_enqueue_script( 'wp-theme-plugin-editor' );
 		wp_enqueue_style( 'wp-codemirror' );
 
+		// WPMAP-473: a registered script's inline body, not a bare <script>
+		// tag printed from PHP — Plugin Check flags the latter on sight.
+		// 'code-editor' is the handle wp_enqueue_code_editor() just
+		// registered and enqueued above (false when syntax highlighting is
+		// off for the user, matching the empty() check below).
+		if ( ! empty( $cm_settings ) ) {
+			wp_add_inline_script(
+				'code-editor',
+				'jQuery(function ($) { wp.codeEditor.initialize(document.getElementById(\'bffrm_config\'), '
+				. wp_json_encode( $cm_settings ) . '); });',
+				'after'
+			);
+		}
+
 		?>
 		<h2><?php echo ! $is_new ? esc_html__( 'Edit Form', 'bluefairy-forms' ) : esc_html__( 'New Form', 'bluefairy-forms' ); ?></h2>
 		<form method="post" action="">
@@ -281,14 +295,6 @@ class FormsListPage {
 
 			<?php submit_button( ! $is_new ? __( 'Update Form', 'bluefairy-forms' ) : __( 'Create Form', 'bluefairy-forms' ) ); ?>
 		</form>
-
-		<?php if ( ! empty( $cm_settings ) ) : ?>
-		<script>
-		jQuery(function ($) {
-			var editor = wp.codeEditor.initialize(document.getElementById('bffrm_config'), <?php echo wp_json_encode( $cm_settings ); ?>);
-		});
-		</script>
-		<?php endif; ?>
 		<?php
 	}
 
