@@ -122,7 +122,39 @@ final class AdminScreensTest extends TestCase
         $this->assertContains($m[1], [substr(md5('bffrm_dismiss_notice' . $now), 0, 10), substr(md5('bffrm_dismiss_notice' . ($now - 1)), 0, 10)], 'the nonce is for bffrm_dismiss_notice');
         $this->assertStringContainsString('<strong>Spam protection notice:</strong>', $html);
         $this->assertStringContainsString('install the free <a href="https://wordpress.org/plugins/bluefairy-antispam/" target="_blank" rel="noopener noreferrer">BlueFairy Anti-Spam</a> plugin.', $html);
-        $this->assertStringContainsString("fetch(url, { method: 'POST', credentials: 'same-origin' });", $html);
+        // WPMAP-473: the dismiss-click handler is no longer inline markup —
+        // see test_the_notice_script_is_enqueued_with_its_inline_handler().
+        $this->assertStringNotContainsString('<script>', $html, 'no bare inline <script> tag is printed from PHP any more');
+    }
+
+    /**
+     * WPMAP-473: the dismiss-click handler moved from a bare <script> tag
+     * printed from PHP to a registered script's inline body, shown under
+     * the exact same condition as the notice itself.
+     */
+    public function test_the_notice_script_is_enqueued_with_its_inline_handler(): void
+    {
+        $GLOBALS['bffrm_test_registered_scripts'] = [];
+        $GLOBALS['bffrm_test_inline_scripts']     = [];
+        $GLOBALS['bffrm_test_scripts']            = [];
+
+        (new AdminMenu(new Settings()))->maybe_enqueue_antispam_notice_script();
+
+        $this->assertSame('bffrm-antispam-notice', $GLOBALS['bffrm_test_registered_scripts'][0][0] ?? null);
+        $this->assertContains('bffrm-antispam-notice', $GLOBALS['bffrm_test_scripts'][0] ?? [], 'enqueued, not just registered');
+        $js = $GLOBALS['bffrm_test_inline_scripts']['bffrm-antispam-notice'][0][0] ?? '';
+        $this->assertStringContainsString("fetch(url, { method: 'POST', credentials: 'same-origin' });", $js);
+        $this->assertStringContainsString('.bffrm-antispam-notice', $js);
+    }
+
+    public function test_the_notice_script_is_not_enqueued_once_dismissed(): void
+    {
+        $GLOBALS['bffrm_test_inline_scripts']                                = [];
+        $GLOBALS['bffrm_test_transients']['bffrm_antispam_notice_dismissed'] = '1';
+
+        (new AdminMenu(new Settings()))->maybe_enqueue_antispam_notice_script();
+
+        $this->assertSame([], $GLOBALS['bffrm_test_inline_scripts']);
     }
 
     public function test_the_notice_is_not_shown_to_a_non_administrator_or_once_dismissed(): void

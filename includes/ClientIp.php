@@ -177,10 +177,10 @@ final class ClientIp {
 	 */
 	public static function in_range( string $ip, string $range ): bool {
 		$parts = explode( '/', $range, 2 );
-		$a     = @inet_pton( $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- invalid input answers false.
-		$b     = @inet_pton( $parts[0] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		$a     = self::pton( $ip );
+		$b     = self::pton( $parts[0] );
 
-		if ( false === $a || false === $b || strlen( $a ) !== strlen( $b ) ) {
+		if ( null === $a || null === $b || strlen( $a ) !== strlen( $b ) ) {
 			return false;
 		}
 
@@ -202,6 +202,23 @@ final class ClientIp {
 		$mask = 0xFF << ( 8 - $rest ) & 0xFF;
 
 		return ( ord( $a[ $bytes ] ) & $mask ) === ( ord( $b[ $bytes ] ) & $mask );
+	}
+
+	/**
+	 * The packed binary form of an IP address, or null for anything that
+	 * isn't a valid IPv4 or IPv6 address — validated with filter_var()
+	 * first (WPMAP-473) so inet_pton() is only ever called on input it
+	 * accepts, and never needs an error-suppressing `@`, which WordPress.org
+	 * review flags on sight regardless of how safe the call actually is.
+	 */
+	private static function pton( string $address ): ?string {
+		if ( false === filter_var( $address, FILTER_VALIDATE_IP ) ) {
+			return null;
+		}
+
+		$packed = inet_pton( $address );
+
+		return false === $packed ? null : $packed;
 	}
 
 	/**

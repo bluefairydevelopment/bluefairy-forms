@@ -75,6 +75,26 @@ final class ClientIpTest extends TestCase
         $this->assertFalse(ClientIp::in_range('104.16.0.1', '104.16.0.0/33'));
     }
 
+    /**
+     * WPMAP-473: malformed input (not a valid IP at all) must return false
+     * with no PHP warning — the exact case the removed `@inet_pton()`
+     * suppression existed for. filter_var() validation must refuse it
+     * before inet_pton() is ever called.
+     */
+    public function test_malformed_input_is_refused_without_a_warning(): void
+    {
+        set_error_handler(static function (int $errno, string $errstr): bool {
+            throw new \ErrorException($errstr, 0, $errno);
+        });
+        try {
+            $this->assertFalse(ClientIp::in_range('not-an-ip', '104.16.0.0/13'));
+            $this->assertFalse(ClientIp::in_range('104.16.0.1', 'also-not-an-ip/13'));
+            $this->assertFalse(ClientIp::in_range('', '104.16.0.0/13'));
+        } finally {
+            restore_error_handler();
+        }
+    }
+
     public function test_the_trusted_proxies_list_keeps_only_addresses_and_ranges(): void
     {
         $this->assertSame(['10.0.0.0/8', '192.0.2.7', '2001:db8::/32'], ClientIp::parse_list("10.0.0.0/8\n192.0.2.7, junk\n2001:db8::/32\n10.0.0.0/99\n192.0.2.7"));

@@ -15,3 +15,14 @@
 /bin/
 /phpcs.xml.dist
 /phpunit.xml.dist
+
+# WPMAP-473: repository-only files a buyer/WordPress.org reviewer has no use
+# for, found missing from this list during the 2026-12-01 adversarial review.
+/.github/
+/.gitignore
+/tests/
+/composer.json
+/composer.lock
+/phpstan.neon
+/CHANGELOG.md
+/SECURITY.md

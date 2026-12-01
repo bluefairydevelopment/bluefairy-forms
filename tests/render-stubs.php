@@ -27,3 +27,17 @@ if (! function_exists('wp_enqueue_code_editor')) {
     /** Answers $GLOBALS['bffrm_test_code_editor'] (false: the user turned syntax highlighting off). */
     function wp_enqueue_code_editor($args) { return $GLOBALS['bffrm_test_code_editor'] ?? false; }
 }
+if (! function_exists('wp_register_script')) {
+    /** Records each call in $GLOBALS['bffrm_test_registered_scripts']. WPMAP-473. */
+    function wp_register_script($handle, $src = '', $deps = [], $ver = false, $args = []) {
+        $GLOBALS['bffrm_test_registered_scripts'][] = [$handle, $src, $deps, $ver, $args];
+        return true;
+    }
+}
+if (! function_exists('wp_add_inline_script')) {
+    /** Records each call in $GLOBALS['bffrm_test_inline_scripts'][$handle][]. WPMAP-473. */
+    function wp_add_inline_script($handle, $data, $position = 'after') {
+        $GLOBALS['bffrm_test_inline_scripts'][$handle][] = [$data, $position];
+        return true;
+    }
+}
