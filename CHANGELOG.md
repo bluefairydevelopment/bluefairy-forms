@@ -63,6 +63,15 @@
   the missing `index.asset.php`. The editor preview also now calls
   `useBlockProps()`, so the block's Align and Spacing settings actually apply
   in the editor canvas, not just in the attributes that get saved.
+- **A new multisite sub-site's IP-hashing key was empty until an admin
+  visited that site's wp-admin (WPMAP-471).** `wp_initialize_site` only
+  creates the plugin's tables for a new sub-site; the HMAC key used to
+  hash a visitor's IP and user agent was generated only at full
+  activation, which runs from an `admin_init` check. Until that first
+  admin visit, every submission on the new sub-site was hashed with an
+  unkeyed SHA-256 instead, silently weakening the rate-limit and
+  duplicate-submission checks. The key is now generated the first time it
+  is actually needed, not only at activation.
 
 ## [1.1.10] — 2026-10-04
 

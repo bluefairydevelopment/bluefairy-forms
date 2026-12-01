@@ -157,11 +157,34 @@ class Settings {
 	}
 
 	/**
-	 * Get the HMAC key for IP hashing (non-autoloaded option).
+	 * Get the HMAC key for IP hashing (non-autoloaded option), generating it
+	 * on first need rather than only at activation (WPMAP-471). A new
+	 * multisite sub-site's wp_initialize_site hook (Plugin::register_multisite_hook())
+	 * only creates tables, not this key — Installer::activate() runs only
+	 * from the admin_init check, so until an admin visited that site's
+	 * wp-admin, every caller got '' back and SubmissionHandler hashed the
+	 * IP and user agent unkeyed (plain SHA-256), silently weakening the
+	 * rate-limit/dedup mechanism with no error or notice anywhere.
 	 */
 	public function get_ip_hmac_key(): string {
 		$key = get_option( 'bffrm_ip_hmac_key', '' );
-		return is_string( $key ) ? $key : '';
+		if ( is_string( $key ) && '' !== $key ) {
+			return $key;
+		}
+
+		$generated = bin2hex( random_bytes( 32 ) );
+
+		// add_option() returns false if another request's add_option() won
+		// this exact race first (two near-simultaneous first requests on a
+		// brand-new site): read back what was actually stored rather than
+		// using this process's own unpersisted value, so every request
+		// after the first converges on the one key that's really saved.
+		if ( ! add_option( 'bffrm_ip_hmac_key', $generated, '', false ) ) {
+			$stored = get_option( 'bffrm_ip_hmac_key', '' );
+			return is_string( $stored ) && '' !== $stored ? $stored : $generated;
+		}
+
+		return $generated;
 	}
 
 	/**
