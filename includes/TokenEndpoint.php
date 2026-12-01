@@ -107,7 +107,10 @@ final class TokenEndpoint {
 	 * @param string $key The HMAC key ('' hashes with plain SHA-256).
 	 */
 	public static function over_limit( string $ip, string $key ): bool {
-		$hash  = '' !== $key ? hash_hmac( 'sha256', $ip, $key ) : hash( 'sha256', $ip );
+		// WPMAP-471 made Settings::get_ip_hmac_key() always return a key;
+		// WPMAP-494 removes the plain-hash fallback that was dead code
+		// once that landed.
+		$hash  = hash_hmac( 'sha256', $ip, $key );
 		$name  = 'bffrm_tok_' . substr( $hash, 0, 32 ) . '_' . gmdate( 'YmdHi' );
 		$count = (int) get_transient( $name ) + 1;
 		set_transient( $name, $count, 120 );

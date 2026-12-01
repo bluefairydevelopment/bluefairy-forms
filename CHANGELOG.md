@@ -39,6 +39,13 @@
   (WPMAP-477). Both now also accept, and prefer, `slug="contact"` /
   `formSlug`, which stays correct wherever the content goes. `id`/`formId`
   still work on their own.
+- **Removed a defensive "no HMAC key yet" fallback** (SpamChecker's time
+  token, GdprHandler's and the rate limiter's IP/email hashing, the token
+  endpoint's rate limit) that hashed with plain, unkeyed SHA-256, or skipped
+  entirely, when no key was stored. WPMAP-471 made the key always generated
+  and persisted on first need, making that fallback unreachable; keeping
+  it risked a future change re-introducing unkeyed hashing by accident
+  (WPMAP-494).
 - **An answer with an apostrophe or a backslash failed validation.** A select
   or radio option such as "Don't know" was refused, and such characters
   counted twice against a field's maximum length, because the answer was

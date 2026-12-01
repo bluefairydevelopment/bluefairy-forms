@@ -80,16 +80,25 @@ final class OutputAndLabelsTest extends TestCase
         $this->assertStringNotContainsString('bfas-hp-wrap', $html);
     }
 
-    public function test_without_an_hmac_key_no_time_token_is_rendered_or_offered(): void
+    /**
+     * WPMAP-471 made Settings::get_ip_hmac_key() generate and persist a key
+     * on first need rather than returning '' until activation ran — so a
+     * site with no key stored yet still gets a time token, generating its
+     * key right there (WPMAP-494: this used to be "no key -> no token",
+     * which that fix made impossible).
+     */
+    public function test_a_site_with_no_hmac_key_stored_yet_still_gets_a_time_token(): void
     {
         $GLOBALS['bffrm_test_options'] = ['bffrm_settings' => ['honeypot_enabled' => false]];
         $checker                       = new SpamChecker(new Settings());
 
         ob_start();
         $checker->render_fields('bffrm_7');
-        $this->assertSame('', (string) ob_get_clean());
-        $this->assertNull($checker->timetrap_token('bffrm_7'));
-        $this->assertSame([], $checker->fresh_fields('bffrm_7'));
+        $html = (string) ob_get_clean();
+
+        $this->assertStringContainsString('name="bffrm_tk_bffrm_7"', $html);
+        $this->assertNotNull($checker->timetrap_token('bffrm_7'));
+        $this->assertNotSame('', $GLOBALS['bffrm_test_options']['bffrm_ip_hmac_key'] ?? '', 'the key is now stored, not left empty');
     }
 
     public function test_a_token_that_is_not_base64_or_not_three_parts_is_tampered(): void
@@ -186,18 +195,28 @@ final class OutputAndLabelsTest extends TestCase
         $this->assertSame(['items_removed' => 0, 'items_retained' => 0, 'messages' => [], 'done' => true], (new GdprHandler())->erase_user_data('nobody@example.test'));
     }
 
-    public function test_without_an_hmac_key_the_address_is_matched_on_a_plain_sha256(): void
+    /**
+     * WPMAP-471 made Settings::get_ip_hmac_key() generate and persist a key
+     * on first need, so a privacy request on a site with no key stored yet
+     * still matches against an HMAC'd address, not a plain SHA-256
+     * (WPMAP-494: the plain-SHA256 fallback this used to exercise is gone,
+     * being dead code once that fix landed — the key it reads back here is
+     * exactly the one export_user_data() itself just generated).
+     */
+    public function test_a_site_with_no_hmac_key_stored_yet_still_matches_the_address_on_an_hmac(): void
     {
         $GLOBALS['bffrm_test_options'] = [];
         $GLOBALS['wpdb']->results      = [];
         $GLOBALS['wpdb']->query_result = false;
         $gdpr                          = new GdprHandler();
-        $hash                          = hash('sha256', 'jane@example.test');
 
         $this->assertSame(['data' => [], 'done' => true], $gdpr->export_user_data('Jane@example.test'));
+        $key  = $GLOBALS['bffrm_test_options']['bffrm_ip_hmac_key'] ?? '';
+        $this->assertNotSame('', $key, 'the key is now stored, not left empty');
+        $hash = hash_hmac('sha256', 'jane@example.test', $key);
         $this->assertStringContainsString("WHERE `email_hash` = '" . $hash . "'", $GLOBALS['wpdb']->queries[0]);
 
         $this->assertSame(0, $gdpr->erase_user_data('Jane@example.test')['items_removed'], 'a failed query erased nothing');
-        $this->assertStringEndsWith("WHERE `email_hash` = '" . $hash . "'", $GLOBALS['wpdb']->queries[1]);
+        $this->assertStringEndsWith("WHERE `email_hash` = '" . $hash . "'", $GLOBALS['wpdb']->queries[1], 'the same stored key, not a freshly generated one');
     }
 }

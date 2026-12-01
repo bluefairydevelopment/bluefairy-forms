@@ -97,8 +97,13 @@ final class SubmissionGatesTest extends TestCase
             unset($_SERVER['REMOTE_ADDR'], $_SERVER['HTTP_X_FORWARDED_FOR']);
         }
 
+        // WPMAP-471/494: the IP is HMAC'd with the site's own key (always
+        // present now, generated lazily here since none was stored yet),
+        // never a plain, unkeyed hash.
+        $key = $GLOBALS['bffrm_test_options']['bffrm_ip_hmac_key'] ?? '';
+        $this->assertNotSame('', $key, 'the key is now stored, not left empty');
         $sql = implode("\n", $GLOBALS['wpdb']->queries);
-        $this->assertStringContainsString(hash('sha256', '203.0.113.9'), $sql, 'counted under the connecting address');
-        $this->assertStringNotContainsString(hash('sha256', '198.51.100.2'), $sql);
+        $this->assertStringContainsString(hash_hmac('sha256', '203.0.113.9', $key), $sql, 'counted under the connecting address');
+        $this->assertStringNotContainsString(hash_hmac('sha256', '198.51.100.2', $key), $sql);
     }
 }
