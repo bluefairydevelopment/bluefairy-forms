@@ -92,6 +92,13 @@
   call stays in place too, as a harmless no-op for every other request.
   (Saving a form still redirects from inside the page callback — not
   changed in this release; tracked separately.)
+- **The admin notification email HTML-escaped plain text and dropped
+  line breaks (WPMAP-475).** The form title and site name were run
+  through `esc_html()` before going into a plain-text mail, so "A & B"
+  arrived as "A &amp; B"; a multi-line answer was flattened to one line
+  by the sanitizer used on every payload value. The title and site name
+  are no longer HTML-escaped, and multi-line answers keep their line
+  breaks.
 
 ## [1.1.10] — 2026-10-04
 
