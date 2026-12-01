@@ -38,6 +38,7 @@ class AdminMenu {
 	 */
 	public function register(): void {
 		add_action( 'admin_menu', [ $this, 'add_menu' ] );
+		add_action( 'admin_init', [ new FormsListPage(), 'maybe_handle_delete_early' ] );
 		add_action( 'admin_notices', [ $this, 'maybe_render_antispam_notice' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'maybe_enqueue_antispam_notice_script' ] );
 		add_action( 'wp_ajax_bffrm_dismiss_notice', [ $this, 'ajax_dismiss_notice' ] );
