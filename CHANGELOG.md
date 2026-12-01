@@ -54,6 +54,15 @@
   title and a slug." on Add New), and what was typed stays in the editor. On
   Edit, a renamed title is kept after a refused save. These notices are
   announced to screen readers (`role="alert"`).
+- **The block editor script had no declared dependencies (WPMAP-470).**
+  `block.json` names `index.js` as the editor script but shipped no matching
+  `index.asset.php`, so WordPress registered it with an empty dependency
+  list; it only worked because `wp.blocks`, `wp.element`, `wp.blockEditor`,
+  `wp.components`, `wp.serverSideRender` and `wp.i18n` happened to already be
+  loaded and attached to `window` by the standard block editor screen. Added
+  the missing `index.asset.php`. The editor preview also now calls
+  `useBlockProps()`, so the block's Align and Spacing settings actually apply
+  in the editor canvas, not just in the attributes that get saved.
 
 ## [1.1.10] — 2026-10-04
 

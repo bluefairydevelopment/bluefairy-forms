@@ -10,6 +10,7 @@
 	var el              = window.wp.element.createElement;
 	var registerBlock   = window.wp.blocks.registerBlockType;
 	var InspectorControls = window.wp.blockEditor.InspectorControls;
+	var useBlockProps   = window.wp.blockEditor.useBlockProps;
 	var PanelBody       = window.wp.components.PanelBody;
 	var TextControl     = window.wp.components.TextControl;
 	var Placeholder     = window.wp.components.Placeholder;
@@ -63,7 +64,14 @@
 				);
 			}
 
-			return el( window.wp.element.Fragment, null, inspector, preview );
+			var blockProps = useBlockProps();
+
+			return el(
+				window.wp.element.Fragment,
+				null,
+				inspector,
+				el( 'div', blockProps, preview )
+			);
 		},
 	} );
 }());
