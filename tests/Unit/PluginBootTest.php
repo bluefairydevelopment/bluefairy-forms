@@ -256,6 +256,20 @@ final class PluginBootTest extends TestCase
         $this->assertSame([['add_command', 'bluefairy-forms', CliCommands::class]], $GLOBALS['bffrm_test_cli']);
     }
 
+    /**
+     * WPMAP-466: the free+Pro handshake is boot() firing bffrm_loaded once
+     * everything above it is wired, carrying its own version — not an
+     * add-on polling plugins_loaded's hook-priority ordering.
+     */
+    public function test_boot_fires_bffrm_loaded_with_the_version_once_everything_is_wired(): void
+    {
+        $GLOBALS['bffrm_test_did'] = [];
+
+        Plugin::instance()->boot();
+
+        $this->assertSame([['bffrm_loaded', ['9.9.9']]], $GLOBALS['bffrm_test_did']);
+    }
+
     public function test_in_the_admin_the_menu_is_registered_with_the_plugins_settings(): void
     {
         $GLOBALS['bffrm_test_is_admin'] = true;

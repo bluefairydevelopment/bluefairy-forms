@@ -22,6 +22,9 @@
 - **`show_if`** in `schema/form.v1.json`: one condition, or `match` (`all` or
   `any`) with a list of `conditions`; operators `equals`, `not_equals`, `in`,
   `filled` and `empty`. BlueFairy Forms itself ignores the rule.
+- **`bffrm_loaded`** action (one argument, the installed version), fired once
+  the plugin has finished wiring itself (WPMAP-466). An add-on hooks this
+  instead of guessing when the plugin is ready.
 
 ### Changed
 - When a form cannot be saved (invalid JSON or a refused config), the editor

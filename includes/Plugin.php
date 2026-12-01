@@ -69,6 +69,14 @@ final class Plugin {
 		if ( is_admin() ) {
 			$this->boot_admin();
 		}
+
+		// WPMAP-466: the documented free+Pro pattern is the base firing this
+		// action once everything above is wired, and an add-on hooking it
+		// instead of polling plugins_loaded's hook-priority ordering. Fired
+		// from inside boot() itself (not a separate plugins_loaded callback)
+		// so it can never fire before the base is actually ready, regardless
+		// of what priority anything is hooked at.
+		do_action( 'bffrm_loaded', BFFRM_VERSION );
 	}
 
 	/**
