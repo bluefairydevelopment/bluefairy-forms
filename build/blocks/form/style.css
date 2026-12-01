@@ -1,7 +1,9 @@
 /**
  * BlueFairy Forms — front-end styles.
- * Loaded automatically by block.json when the block is present on a page.
- * Also manually enqueued inside the shortcode callback.
+ * block.json declares no "style" key, so this is NOT auto-enqueued by
+ * WordPress core when the block is present (WPMAP-470). It is enqueued by
+ * hand, conditionally, only where a form actually renders: inside the
+ * block's render.php and inside the shortcode callback.
  */
 
 /* Wrapper */
