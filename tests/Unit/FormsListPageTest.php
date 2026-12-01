@@ -103,7 +103,7 @@ final class FormsListPageTest extends TestCase {
 		// WPMAP-473: the editor-init call is now a registered script's
 		// inline body (wp_add_inline_script), not text inside $html.
 		$this->assertStringNotContainsString( '<script>', $html, 'no bare inline <script> tag is printed from PHP any more' );
-		$this->assertSame( 'wp.codeEditor.initialize(document.getElementById(\'bffrm_config\'), {"codemirror":{"mode":"json"}});', $GLOBALS['bffrm_test_inline_scripts']['code-editor'][0][0] ?? null );
+		$this->assertSame( 'jQuery(function ($) { wp.codeEditor.initialize(document.getElementById(\'bffrm_config\'), {"codemirror":{"mode":"json"}}); });', $GLOBALS['bffrm_test_inline_scripts']['code-editor'][0][0] ?? null );
 		$this->assertSame( 'after', $GLOBALS['bffrm_test_inline_scripts']['code-editor'][0][1] ?? null );
 		$this->assertSame( 'wp-theme-plugin-editor', $GLOBALS['bffrm_test_scripts'][0][0] );
 	}
