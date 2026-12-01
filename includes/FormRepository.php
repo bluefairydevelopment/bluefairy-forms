@@ -70,6 +70,31 @@ class FormRepository {
 	}
 
 	/**
+	 * WPMAP-477: resolve what a shortcode or block attribute gave for a form
+	 * into the numeric ID render_form() needs. A slug is preferred and, when
+	 * given, decides the result on its own — an ID is numeric only within
+	 * one environment, so content authored with one (migrated between
+	 * dev/staging/production, or restored from a backup) can end up
+	 * pointing at the wrong form, or none, on another (house rule 5: content
+	 * is addressed by slug, never by ID, across environments). A slug that
+	 * matches no active form resolves to 0 (render_form(0) shows nothing),
+	 * even if $id was also given — a stale slug must not silently fall back
+	 * to the wrong form.
+	 *
+	 * @param int    $id   The id="" attribute, 0 if absent.
+	 * @param string $slug The slug="" attribute, '' if absent.
+	 */
+	public static function resolve_id( int $id, string $slug ): int {
+		if ( '' !== $slug ) {
+			$form = ( new self() )->find_by_slug( $slug );
+
+			return null !== $form ? (int) $form['id'] : 0;
+		}
+
+		return $id;
+	}
+
+	/**
 	 * Return the forms that are not deleted (for the admin list and WP-CLI).
 	 * A deleted form keeps its row, so its submissions still have a form, but
 	 * it is out of service and no longer listed.

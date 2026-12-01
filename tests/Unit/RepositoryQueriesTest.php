@@ -51,6 +51,33 @@ final class RepositoryQueriesTest extends TestCase
         $this->assertNull((new FormRepository())->find_by_slug('gone'));
     }
 
+    /**
+     * WPMAP-477: resolve_id() turns a shortcode/block's id="" and slug=""
+     * attributes into the single numeric ID render_form() needs, slug
+     * preferred — a numeric ID is only valid within one environment, so
+     * content migrated between dev/staging/production under one must not
+     * silently fall back to a different form there.
+     */
+    public function test_resolve_id_prefers_a_slug_over_an_id(): void
+    {
+        $this->db->row = ['id' => '9', 'slug' => 'contact'];
+
+        $this->assertSame(9, FormRepository::resolve_id(5, 'contact'), 'the slug wins, not the id given alongside it');
+    }
+
+    public function test_resolve_id_falls_back_to_the_id_when_there_is_no_slug(): void
+    {
+        $this->assertSame(5, FormRepository::resolve_id(5, ''));
+        $this->assertSame([], $this->db->queries, 'no slug given: no lookup at all');
+    }
+
+    public function test_resolve_id_is_zero_for_a_slug_that_matches_no_active_form_even_with_an_id(): void
+    {
+        $this->db->row = null;
+
+        $this->assertSame(0, FormRepository::resolve_id(5, 'gone'), 'a stale slug does not silently fall back to the id');
+    }
+
     public function test_all_lists_the_admin_columns_newest_first_with_limit_and_offset(): void
     {
         $this->db->results = [['id' => '2'], ['id' => '1']];

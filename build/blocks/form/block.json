@@ -16,6 +16,10 @@
     "formId": {
       "type": "integer",
       "default": 0
+    },
+    "formSlug": {
+      "type": "string",
+      "default": ""
     }
   },
   "render": "file:./render.php",

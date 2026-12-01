@@ -17,7 +17,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$bffrm_form_id = isset( $attributes['formId'] ) ? (int) $attributes['formId'] : 0;
+// WPMAP-477: a slug attribute is preferred over an ID — an ID is only
+// numeric within one environment, so content migrated between
+// dev/staging/production (or restored from a backup) can end up pointing
+// at the wrong form, or none, under its old numeric ID.
+$bffrm_form_id = \BlueFairy\Forms\FormRepository::resolve_id(
+	isset( $attributes['formId'] ) ? (int) $attributes['formId'] : 0,
+	isset( $attributes['formSlug'] ) ? sanitize_key( (string) $attributes['formSlug'] ) : ''
+);
 
 if ( $bffrm_form_id < 1 ) {
 	if ( is_admin() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
