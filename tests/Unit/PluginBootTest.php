@@ -18,6 +18,7 @@ namespace BlueFairy\Forms\Tests\Unit;
 require_once dirname(__DIR__) . '/cache-stubs.php';
 
 use BlueFairy\Forms\Admin\AdminMenu;
+use BlueFairy\Forms\Admin\FormsListPage;
 use BlueFairy\Forms\Cli\CliCommands;
 use BlueFairy\Forms\GdprHandler;
 use BlueFairy\Forms\PageCache;
@@ -161,6 +162,37 @@ final class PluginBootTest extends TestCase
         $this->assertSame([], $GLOBALS['bffrm_test_styles'], 'and enqueues nothing');
     }
 
+    /**
+     * WPMAP-477: a slug, where the form it names stays reachable across
+     * dev/staging/production migrations the way a numeric ID does not, is
+     * preferred over an id="" given alongside it.
+     */
+    public function test_the_shortcode_resolves_a_slug_to_the_forms_id(): void
+    {
+        Plugin::instance()->boot();
+        // resolve_id() looks the form up by slug; render_form() then looks
+        // the resolved ID up again by id — both queries need an answer.
+        $GLOBALS['wpdb']->row = static function (string $query) {
+            return str_contains($query, "`slug` = 'contact'") || str_contains($query, '`id` = 5')
+                ? ['id' => '5', 'config_json' => '{"fields":[]}']
+                : null;
+        };
+        $GLOBALS['bffrm_test_filters']['bffrm_before_render_form'][] = static fn (string $html, int $form_id): string => '<form id="f' . $form_id . '"></form>';
+
+        $html = ($GLOBALS['bffrm_test_shortcodes']['bluefairy_form'])(['id' => '999', 'slug' => 'contact']);
+
+        $this->assertSame('<form id="f5"></form>', $html, 'the slug resolved form, not the unrelated id given alongside it');
+    }
+
+    public function test_the_shortcode_renders_nothing_for_a_slug_that_matches_no_form(): void
+    {
+        Plugin::instance()->boot();
+        $GLOBALS['wpdb']->row = null;
+
+        $this->assertSame('', ($GLOBALS['bffrm_test_shortcodes']['bluefairy_form'])(['id' => '5', 'slug' => 'gone']), 'a stale slug does not silently fall back to the id');
+        $this->assertSame([], $GLOBALS['bffrm_test_styles']);
+    }
+
     public function test_the_shortcode_enqueues_no_style_in_ajax(): void
     {
         $this->assert_no_style_but_the_form(static function (): void {
@@ -280,7 +312,13 @@ final class PluginBootTest extends TestCase
         $this->assertSame(
             [
                 ['action', 'admin_menu', [AdminMenu::class, 'add_menu'], 10, 1],
+                // WPMAP-469: the delete handler also runs on admin_init, before any
+                // admin chrome, so a redirect from it can never race headers already sent.
+                ['action', 'admin_init', [FormsListPage::class, 'maybe_handle_delete_early'], 10, 1],
                 ['action', 'admin_notices', [AdminMenu::class, 'maybe_render_antispam_notice'], 10, 1],
+                // WPMAP-473: the editor init moved out of a bare <script> tag into
+                // wp_add_inline_script(), which needs its own enqueue hook.
+                ['action', 'admin_enqueue_scripts', [AdminMenu::class, 'maybe_enqueue_antispam_notice_script'], 10, 1],
                 ['action', 'wp_ajax_bffrm_dismiss_notice', [AdminMenu::class, 'ajax_dismiss_notice'], 10, 1],
                 ['filter', 'plugin_action_links_bluefairy-forms/bluefairy-forms.php', [AdminMenu::class, 'add_upgrade_link'], 10, 1],
             ],

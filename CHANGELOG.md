@@ -32,6 +32,13 @@
   starter config.
 
 ### Fixed
+- **The shortcode and block addressed a form only by its numeric ID**
+  (`[bluefairy_form id="N"]`, block attribute `formId`), which differs across
+  dev/staging/production — content migrated between environments, or
+  restored from a backup, could end up showing the wrong form or none
+  (WPMAP-477). Both now also accept, and prefer, `slug="contact"` /
+  `formSlug`, which stays correct wherever the content goes. `id`/`formId`
+  still work on their own.
 - **An answer with an apostrophe or a backslash failed validation.** A select
   or radio option such as "Don't know" was refused, and such characters
   counted twice against a field's maximum length, because the answer was

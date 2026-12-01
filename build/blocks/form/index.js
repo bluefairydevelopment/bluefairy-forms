@@ -23,7 +23,11 @@
 			var attributes = props.attributes;
 			var setAttributes = props.setAttributes;
 			var formId = attributes.formId;
+			var formSlug = attributes.formSlug;
 
+			// WPMAP-477: slug is the preferred way to address a form — it
+			// stays correct when this content moves between dev, staging
+			// and production, where a numeric ID does not.
 			var inspector = el(
 				InspectorControls,
 				null,
@@ -31,8 +35,16 @@
 					PanelBody,
 					{ title: __( 'Form Settings', 'bluefairy-forms' ), initialOpen: true },
 					el( TextControl, {
-						label: __( 'Form ID', 'bluefairy-forms' ),
-						help: __( 'Enter the numeric ID of the BlueFairy Form to embed. Find IDs at Tools → BlueFairy Forms.', 'bluefairy-forms' ),
+						label: __( 'Form Slug', 'bluefairy-forms' ),
+						help: __( 'The BlueFairy Form to embed, by its slug. Preferred over an ID: it keeps working if this content is copied to another site. Find slugs at Tools → BlueFairy Forms.', 'bluefairy-forms' ),
+						value: formSlug || '',
+						onChange: function ( val ) {
+							setAttributes( { formSlug: val } );
+						},
+					} ),
+					el( TextControl, {
+						label: __( 'Form ID (legacy)', 'bluefairy-forms' ),
+						help: __( 'Only used when no slug is set above.', 'bluefairy-forms' ),
 						type: 'number',
 						value: formId || '',
 						min: 1,
@@ -44,7 +56,7 @@
 			);
 
 			var preview;
-			if ( formId > 0 ) {
+			if ( formSlug || formId > 0 ) {
 				preview = el(
 					Disabled,
 					null,

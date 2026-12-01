@@ -92,14 +92,15 @@ final class Plugin {
 	}
 
 	/**
-	 * Register the [bluefairy_form id="N"] shortcode.
+	 * Register the [bluefairy_form slug="contact"] shortcode (id="N" also
+	 * accepted; slug wins when both are given — WPMAP-477).
 	 */
 	private function register_shortcode(): void {
 		add_shortcode(
 			'bluefairy_form',
 			function ( array|string $atts ): string {
-				$atts    = shortcode_atts( [ 'id' => 0 ], is_array( $atts ) ? $atts : [] );
-				$form_id = (int) $atts['id'];
+				$atts    = shortcode_atts( [ 'id' => 0, 'slug' => '' ], is_array( $atts ) ? $atts : [] );
+				$form_id = FormRepository::resolve_id( (int) $atts['id'], sanitize_key( (string) $atts['slug'] ) );
 
 				if ( $form_id < 1 ) {
 					return '';
