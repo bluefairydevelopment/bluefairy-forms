@@ -134,6 +134,7 @@ final class AdminScreensTest extends TestCase
      */
     public function test_the_notice_script_is_enqueued_with_its_inline_handler(): void
     {
+        defined('BFFRM_VERSION') || define('BFFRM_VERSION', '9.9.9');
         $GLOBALS['bffrm_test_registered_scripts'] = [];
         $GLOBALS['bffrm_test_inline_scripts']     = [];
         $GLOBALS['bffrm_test_scripts']            = [];

@@ -110,6 +110,15 @@ if (! function_exists('esc_html__')) {
     function esc_html__(string $text, string $domain = 'default'): string { return $text; }
 }
 
+if (! function_exists('wp_specialchars_decode')) {
+    /** WPMAP-475's Mailer::notify_admin() added the one call this plugin
+     * makes to it; no test file had ever needed it before. */
+    function wp_specialchars_decode(string $text, int|string $quote_style = ENT_NOQUOTES): string
+    {
+        return htmlspecialchars_decode($text, $quote_style);
+    }
+}
+
 if (! function_exists('wp_create_nonce')) {
     function wp_create_nonce(string $action = ''): string
     {
