@@ -52,7 +52,7 @@ final class OutputAndLabelsTest extends TestCase
 
     public function test_the_built_in_fields_are_the_honeypot_then_the_time_token(): void
     {
-        $name = self::POOL[(crc32('bffrm_7') & 0x7FFFFFFF) % 8];
+        $name = self::POOL[hexdec(substr(hash_hmac('sha256', 'bffrm_7', self::KEY), 0, 8)) % count(self::POOL)];
 
         ob_start();
         (new SpamChecker(new Settings()))->render_fields('bffrm_7');
