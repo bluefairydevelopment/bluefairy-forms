@@ -93,7 +93,10 @@ class SubmissionsListTable extends \WP_List_Table {
 		$offset   = ( $page - 1 ) * $per_page;
 
 		$this->items = $this->repo->recent( $per_page, $offset, $this->form_id );
-		$total       = $this->repo->count( $this->form_id );
+		// WPMAP-460: capped — this screen only needs an exact count to
+		// decide how many pages to show, which this cap is already past
+		// deciding by the time it's reached.
+		$total = $this->repo->count( $this->form_id, 10000 );
 
 		$this->set_pagination_args(
 			[

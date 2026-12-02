@@ -124,21 +124,32 @@ class SubmissionRepository {
 	/**
 	 * Count total submissions, optionally by form.
 	 *
+	 * WPMAP-460: with $cap, the scan reads at most $cap rows regardless of
+	 * how large the table actually is, folding the true count down to
+	 * $cap when it is reached — a form with hundreds of thousands of rows
+	 * no longer re-scans all of them on every admin list page load just to
+	 * report a page count, which only needs an exact answer below the cap
+	 * anyway.
+	 *
 	 * @param int $form_id One form's submissions, or 0 for all forms.
+	 * @param int $cap     0 for an exact count; otherwise the largest
+	 *                     value this can return.
 	 */
-	public function count( int $form_id = 0 ): int {
+	public function count( int $form_id = 0, int $cap = 0 ): int {
 		global $wpdb;
 
-		if ( $form_id > 0 ) {
+		$where = $form_id > 0 ? $wpdb->prepare( 'WHERE `form_id` = %d', $form_id ) : ''; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the %d is substituted here; embedded below as a literal integer, not user input.
+
+		if ( $cap > 0 ) {
 			return (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->prepare(
-					"SELECT COUNT(*) FROM `{$this->table}` WHERE form_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					$form_id
+					"SELECT COUNT(*) FROM ( SELECT 1 FROM `{$this->table}` {$where} LIMIT %d ) t", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$cap
 				)
 			);
 		}
 
-		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$this->table}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$this->table}` {$where}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/**

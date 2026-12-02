@@ -71,6 +71,12 @@ class Installer {
 		// ------------------------------------------------------------------ //
 		// bffrm_submissions
 		// ------------------------------------------------------------------ //
+		// idx_form_submitted (WPMAP-460) lets the per-form admin list's
+		// `WHERE form_id = ? ORDER BY submitted_at DESC` use an index for
+		// the sort. idx_form_status_submitted above can't: that query
+		// doesn't filter on status, so status sits between the filter and
+		// sort column in that index, and MySQL falls back to a filesort of
+		// the whole matching row set.
 		$sql_submissions = "CREATE TABLE `{$p}bffrm_submissions` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `form_id` bigint(20) unsigned NOT NULL,
@@ -86,6 +92,7 @@ class Installer {
   `consent_given_at` datetime(6) DEFAULT NULL,
   PRIMARY KEY  (id),
   KEY idx_form_status_submitted (form_id,status,submitted_at),
+  KEY idx_form_submitted (form_id,submitted_at),
   KEY idx_email_hash (email_hash),
   KEY idx_ip_hash (ip_hash),
   KEY idx_submitted_at (submitted_at)

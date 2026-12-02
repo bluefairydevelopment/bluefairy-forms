@@ -73,6 +73,7 @@ final class InstallerTest extends TestCase
   `consent_given_at` datetime(6) DEFAULT NULL,
   PRIMARY KEY  (id),
   KEY idx_form_status_submitted (form_id,status,submitted_at),
+  KEY idx_form_submitted (form_id,submitted_at),
   KEY idx_email_hash (email_hash),
   KEY idx_ip_hash (ip_hash),
   KEY idx_submitted_at (submitted_at)
