@@ -32,6 +32,16 @@
   starter config.
 
 ### Fixed
+- **Saving a form under Tools > BlueFairy Forms could report success when
+  nothing was saved (WPMAP-492).** A duplicate slug makes `insert()` write
+  nothing and return `0`; a write failure makes `update()` return `false`.
+  Both were previously ignored — the admin still saw "Form created."/"Form
+  updated." and an audit-log entry was still written. Also moved the save
+  itself (like WPMAP-469 did for delete) onto `admin_init`, before any admin
+  chrome is printed, so a successful save's redirect can't race a host's
+  already-sent headers; the page callback now only shows the outcome
+  `admin_init` already recorded for this request, rather than attempting
+  the save a second time.
 - **The shortcode and block addressed a form only by its numeric ID**
   (`[bluefairy_form id="N"]`, block attribute `formId`), which differs across
   dev/staging/production — content migrated between environments, or

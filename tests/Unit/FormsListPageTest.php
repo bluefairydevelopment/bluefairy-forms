@@ -152,6 +152,42 @@ final class FormsListPageTest extends TestCase {
 		$this->assertStringNotContainsString( '&quot;message&quot;', $html );
 	}
 
+	/**
+	 * WPMAP-492: insert() returns 0 (nothing written) when the unique slug
+	 * index refuses the row — the old code logged form.created and redirected
+	 * as "Form created." regardless, telling the admin a form existed that
+	 * did not.
+	 */
+	public function test_a_duplicate_slug_on_add_new_is_not_reported_as_created(): void {
+		$GLOBALS['wpdb']->insert_id = 0;
+		$_GET                       = [ 'bffrm_action' => 'new' ];
+		$_POST                      = [ 'bffrm_save_form' => '1', 'bffrm_title' => 'Quote', 'bffrm_slug' => 'quote', 'bffrm_config' => self::VALID ];
+
+		[ $html, $redirect ] = self::page();
+
+		$this->assertNull( $redirect, 'no redirect — control: a genuine create (insert_id=12, set in setUp) does redirect, per test_a_valid_new_form_is_created' );
+		$this->assertStringContainsString( 'could not be saved', $html );
+		$this->assertStringContainsString( '&quot;id&quot;: &quot;a&quot;', $html, 'the posted config is kept, not the starter one' );
+	}
+
+	/**
+	 * WPMAP-492: the matching gap in the edit path — update() can return
+	 * false on a genuine write failure, which the old code also ignored
+	 * before logging form.updated and redirecting as "Form updated."
+	 */
+	public function test_an_edit_that_fails_to_write_is_not_reported_as_updated(): void {
+		$GLOBALS['wpdb']->row            = [ 'id' => 4, 'title' => 'Contact', 'slug' => 'contact', 'config_json' => '{}' ];
+		$GLOBALS['wpdb']->update_result  = false;
+		$_GET                             = [ 'bffrm_action' => 'edit', 'form_id' => '4' ];
+		$_POST                            = [ 'bffrm_save_form' => '1', 'bffrm_title' => 'Contact us', 'bffrm_config' => self::VALID ];
+
+		[ $html, $redirect ] = self::page();
+
+		$this->assertNull( $redirect, 'no redirect — control: update_result=1 (the default) does redirect, per test_a_valid_edit_is_saved' );
+		$this->assertStringContainsString( 'could not be saved', $html );
+		$this->assertStringContainsString( 'value="Contact us"', $html, 'the typed title is kept' );
+	}
+
 	public function test_the_filter_receives_the_decoded_config_and_a_non_array_answer_saves(): void {
 		$seen = null;
 		$GLOBALS['bffrm_test_filters']['bffrm_validate_form_config'][] = static function ( array $errors, array $config ) use ( &$seen ): string {
@@ -293,6 +329,66 @@ final class FormsListPageTest extends TestCase {
 	}
 
 	/**
+	 * WPMAP-492: the same proof as test_maybe_handle_delete_early_deletes_and_redirects_on_this_screen,
+	 * for the save path — it fires (and redirects) from admin_init, before
+	 * any admin chrome, not only from inside render().
+	 */
+	public function test_maybe_handle_save_early_creates_and_redirects_on_this_screen(): void {
+		$_GET  = [ 'page' => 'bffrm-forms', 'bffrm_action' => 'new' ];
+		$_POST = [ 'bffrm_save_form' => '1', 'bffrm_title' => 'Quote', 'bffrm_slug' => 'quote', 'bffrm_config' => self::VALID ];
+
+		try {
+			( new FormsListPage() )->maybe_handle_save_early();
+			$this->fail( 'a matching save request must redirect (and so exit)' );
+		} catch ( \BFFRM_Test_Redirect $r ) {
+			$this->assertSame( 'https://example.test/wp-admin/tools.php?page=bffrm-forms&bffrm_msg=created', $r->getMessage() );
+		}
+		$this->assertCount( 1, self::form_inserts() );
+	}
+
+	/**
+	 * It must not run at all on every other admin screen — admin_init fires
+	 * on all of them, and this one only acts on its own page.
+	 */
+	public function test_maybe_handle_save_early_does_nothing_on_a_different_screen(): void {
+		$_GET  = [ 'page' => 'some-other-plugin', 'bffrm_action' => 'new' ];
+		$_POST = [ 'bffrm_save_form' => '1', 'bffrm_title' => 'Quote', 'bffrm_slug' => 'quote', 'bffrm_config' => self::VALID ];
+
+		( new FormsListPage() )->maybe_handle_save_early();
+
+		$this->assertSame( [], self::form_inserts(), 'control: nothing created off this plugin\'s own screen' );
+	}
+
+	/**
+	 * WPMAP-492's core point: once admin_init has already recorded a refused
+	 * save's outcome, render() (invoked afterwards, in the same request, as
+	 * the page callback) must show that outcome, not attempt the save again
+	 * — a real add-on's bffrm_validate_form_config listener can have side
+	 * effects (logging, an external call), so running it a second time for
+	 * one submitted request is itself a defect, counted here directly.
+	 */
+	public function test_a_save_recorded_on_admin_init_is_not_attempted_again_by_render(): void {
+		$calls = 0;
+		$GLOBALS['bffrm_test_filters']['bffrm_validate_form_config'][] = static function ( array $errors ) use ( &$calls ): array {
+			++$calls;
+			return array_merge( $errors, [ 'refused' ] );
+		};
+		$_GET  = [ 'page' => 'bffrm-forms', 'bffrm_action' => 'new' ];
+		$_POST = [ 'bffrm_save_form' => '1', 'bffrm_title' => 'Quote', 'bffrm_slug' => 'quote', 'bffrm_config' => self::VALID ];
+
+		$page = new FormsListPage();
+		$page->maybe_handle_save_early(); // admin_init: the filter refuses it, recorded, not inserted.
+
+		ob_start();
+		$page->render(); // the page callback: same instance, same request.
+		$html = (string) ob_get_clean();
+
+		$this->assertSame( 1, $calls, 'the validation filter ran once for this request, not once per call site' );
+		$this->assertSame( [], self::form_inserts() );
+		$this->assertStringContainsString( '<li>refused</li>', $html, 'render() still shows the recorded failure' );
+	}
+
+	/**
 	 * It must not run at all on every other admin screen — admin_init
 	 * fires on all of them, and this one only acts on its own page.
 	 */
@@ -316,7 +412,8 @@ final class FormsListPageTest extends TestCase {
 
 	public function test_create_edit_and_delete_end_the_request(): void {
 		$common = '$GLOBALS["wpdb"] = new BFFRM_Coverage_Wpdb(); $GLOBALS["bffrm_test_caps"] = ["manage_options" => true];'
-			. ' $GLOBALS["wpdb"]->row = ["id" => 4, "title" => "C", "slug" => "c", "config_json" => "{}"];';
+			. ' $GLOBALS["wpdb"]->row = ["id" => 4, "title" => "C", "slug" => "c", "config_json" => "{}"];'
+			. ' $GLOBALS["wpdb"]->insert_id = 9;'; // WPMAP-492: insert() now checks insert_id; a genuine create needs a non-zero one.
 		$cases  = [
 			'create' => '$_GET = ["bffrm_action" => "new"]; $_POST = ["bffrm_save_form" => "1", "bffrm_title" => "Q", "bffrm_slug" => "q", "bffrm_config" => "{}"];',
 			'edit'   => '$_GET = ["bffrm_action" => "edit", "form_id" => "4"]; $_POST = ["bffrm_save_form" => "1", "bffrm_title" => "Q", "bffrm_config" => "{}"];',

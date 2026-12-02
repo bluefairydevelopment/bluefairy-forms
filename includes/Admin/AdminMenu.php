@@ -25,12 +25,22 @@ class AdminMenu {
 	private Settings $settings;
 
 	/**
+	 * The Tools > BlueFairy Forms page — one instance for the request, so
+	 * maybe_handle_save_early()'s admin_init call and add_menu()'s page
+	 * callback share the save outcome it records (WPMAP-492).
+	 *
+	 * @var FormsListPage
+	 */
+	private FormsListPage $forms_list_page;
+
+	/**
 	 * Menu for these settings.
 	 *
 	 * @param Settings $settings The plugin settings.
 	 */
 	public function __construct( Settings $settings ) {
-		$this->settings = $settings;
+		$this->settings        = $settings;
+		$this->forms_list_page = new FormsListPage();
 	}
 
 	/**
@@ -38,7 +48,8 @@ class AdminMenu {
 	 */
 	public function register(): void {
 		add_action( 'admin_menu', [ $this, 'add_menu' ] );
-		add_action( 'admin_init', [ new FormsListPage(), 'maybe_handle_delete_early' ] );
+		add_action( 'admin_init', [ $this->forms_list_page, 'maybe_handle_delete_early' ] );
+		add_action( 'admin_init', [ $this->forms_list_page, 'maybe_handle_save_early' ] );
 		add_action( 'admin_notices', [ $this, 'maybe_render_antispam_notice' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'maybe_enqueue_antispam_notice_script' ] );
 		add_action( 'wp_ajax_bffrm_dismiss_notice', [ $this, 'ajax_dismiss_notice' ] );
@@ -81,7 +92,7 @@ class AdminMenu {
 			__( 'BlueFairy Forms', 'bluefairy-forms' ),
 			'manage_options',
 			'bffrm-forms',
-			[ new FormsListPage(), 'render' ]
+			[ $this->forms_list_page, 'render' ]
 		);
 
 		add_submenu_page(
