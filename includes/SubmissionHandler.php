@@ -128,7 +128,7 @@ class SubmissionHandler {
 		// ------------------------------------------------------------------ //
 		// C7 — Nonce verification via wp_verify_nonce(), NOT check_admin_referer().
 		// ------------------------------------------------------------------ //
-		$nonce = isset( $_POST['bffrm_nonce'] ) ? wp_unslash( (string) $_POST['bffrm_nonce'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce value, passed directly to wp_verify_nonce()
+		$nonce = isset( $_POST['bffrm_nonce'] ) && is_scalar( $_POST['bffrm_nonce'] ) ? wp_unslash( (string) $_POST['bffrm_nonce'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce value, passed directly to wp_verify_nonce()
 
 		if ( ! wp_verify_nonce( $nonce, 'bffrm_submit_' . $form_id ) ) {
 			$this->reject( 'nonce_fail', '' === $nonce ? 'nonce_missing' : 'nonce', $form_id, $safe_referer );
@@ -137,8 +137,11 @@ class SubmissionHandler {
 		// ------------------------------------------------------------------ //
 		// Gather contextual data.
 		// ------------------------------------------------------------------ //
+
+		// WPMAP-483: a crafted request can post an array (email[]=x); a non-scalar
+		// is treated as not posted rather than cast to the string "Array".
 		$ip    = ClientIp::current( $this->settings );
-		$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( (string) $_POST['email'] ) ) : '';
+		$email = isset( $_POST['email'] ) && is_scalar( $_POST['email'] ) ? sanitize_email( wp_unslash( (string) $_POST['email'] ) ) : '';
 
 		// WPMAP-471 made get_ip_hmac_key() always return a key (it generates
 		// and persists one on first need); WPMAP-494 removes the plain-hash
@@ -229,7 +232,8 @@ class SubmissionHandler {
 				}
 				continue;
 			}
-			$raw   = isset( $_POST[ $field_id ] ) ? wp_unslash( (string) $_POST[ $field_id ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized via sanitize_textarea_field() on next line
+			// WPMAP-483: a non-scalar (field[]=x) counts as not posted, never "Array".
+			$raw   = isset( $_POST[ $field_id ] ) && is_scalar( $_POST[ $field_id ] ) ? wp_unslash( (string) $_POST[ $field_id ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized via sanitize_textarea_field() on next line
 			$value = sanitize_textarea_field( $raw );
 
 			if ( '' !== $value ) {
