@@ -97,6 +97,15 @@
   argument, and the global is no longer set. A callback registered with three
   accepted arguments is unaffected; an add-on still reading the old global
   must move to the fourth argument (Forms Pro 1.3.0 does).
+- **Cosmetic: the form schema and two docblocks/types now match the code (WPMAP-485).**
+  `schema/form.v1.json` now lists the `config_json` keys Forms Pro adds
+  (`captcha_provider`, `open_date`/`close_date` and their messages,
+  `max_submissions`/`limit_message`, `confirmation_*`, `notification_*`,
+  `webhook_*`) and the `file` field type, so a Pro form's config is no longer
+  "invalid" against its own schema. Documentation only: nothing validates
+  against the schema at runtime. `TokenEndpoint::tokens()` now types its
+  `$request` as `\WP_REST_Request`, and `SubmissionRepository::recent()`'s
+  explanatory paragraph moved above its `@param`/`@return` tags.
 - **Uninstall left the legacy `bffrm_tok_*` transient rows behind (WPMAP-479).**
   Before this release the token endpoint's rate limit wrote one transient per
   client per minute (WPMAP-453 moved it to the object cache). Those names are

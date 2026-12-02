@@ -23,6 +23,21 @@ if (! function_exists('set_transient')) {
 if (! function_exists('rest_url')) {
     function rest_url($path = '') { return 'https://example.test/wp-json/' . ltrim((string) $path, '/'); }
 }
+if (! class_exists('WP_REST_Request')) {
+    class WP_REST_Request implements ArrayAccess
+    {
+        /** @param array<string, mixed> $params */
+        public function __construct(private array $params = []) {}
+
+        public function offsetExists(mixed $offset): bool { return isset($this->params[$offset]); }
+
+        public function offsetGet(mixed $offset): mixed { return $this->params[$offset] ?? null; }
+
+        public function offsetSet(mixed $offset, mixed $value): void { $this->params[$offset] = $value; }
+
+        public function offsetUnset(mixed $offset): void { unset($this->params[$offset]); }
+    }
+}
 if (! class_exists('WP_REST_Response')) {
     class WP_REST_Response
     {
