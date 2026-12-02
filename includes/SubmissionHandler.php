@@ -173,7 +173,7 @@ class SubmissionHandler {
 		// ------------------------------------------------------------------ //
 		// Server-side field validation.
 		// ------------------------------------------------------------------ //
-		$config = json_decode( (string) $form['config_json'], true );
+		$config = FormConfig::decode( $form );
 		if ( ! is_array( $config ) ) {
 			$this->reject( 'nonce_fail', 'config', $form_id, $safe_referer );
 		}

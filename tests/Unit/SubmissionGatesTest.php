@@ -22,6 +22,7 @@ final class SubmissionGatesTest extends TestCase
     {
         $GLOBALS['wpdb']                 = new \BFFRM_Test_Wpdb();
         $GLOBALS['bffrm_test_cache']     = []; // WPMAP-453: FormRepository::find() and the rate limiter are now object-cached.
+        \BlueFairy\Forms\FormConfig::reset(); // WPMAP-464: config_json is decoded once per form id per request.
         $GLOBALS['bffrm_test_options']   = [];
         $GLOBALS['bffrm_test_filters']   = [];
         $GLOBALS['bffrm_test_logged_in'] = true; // past the spam fallback, which has its own tests
