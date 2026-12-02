@@ -123,4 +123,44 @@ final class PageCacheTokensTest extends TestCase
         $this->assertStringContainsString('send again', RejectionLog::label('timetrap_expired'));
         $this->assertSame('Refused by an add-on (form_full)', RejectionLog::label('addon:form_full'));
     }
+
+    /**
+     * WPMAP-461: the panel renders on every load of the submissions
+     * screen; a repeat call within the cache's TTL must not query again.
+     */
+    public function test_refusals_are_cached_so_a_repeat_call_does_not_query_again(): void
+    {
+        $GLOBALS['bffrm_test_rows'] = [
+            ['ts' => '1791075600', 'metadata' => '{"form_id":2,"reason":"timetrap_expired"}'],
+        ];
+
+        $first = RejectionLog::recent(50, 2);
+        $queries_after_first = count($GLOBALS['wpdb']->queries);
+        $this->assertGreaterThan(0, $queries_after_first, 'control: the first call does query');
+
+        // If the cache were bypassed, this changed fixture would show up.
+        $GLOBALS['bffrm_test_rows'] = [
+            ['ts' => '1791075600', 'metadata' => '{"form_id":2,"reason":"changed-since"}'],
+        ];
+        $second = RejectionLog::recent(50, 2);
+
+        $this->assertSame($first, $second, 'the cached answer, not a fresh query');
+        $this->assertCount($queries_after_first, $GLOBALS['wpdb']->queries, 'no repeat query');
+    }
+
+    /** A different form (or limit) is its own cache entry, not shared with form 2's. */
+    public function test_refusals_cache_is_keyed_by_form_and_limit(): void
+    {
+        $GLOBALS['bffrm_test_rows'] = [
+            ['ts' => '1791075600', 'metadata' => '{"form_id":2,"reason":"timetrap_expired"}'],
+        ];
+        RejectionLog::recent(50, 2);
+
+        $GLOBALS['bffrm_test_rows'] = [
+            ['ts' => '1791075600', 'metadata' => '{"form_id":3,"reason":"honeypot"}'],
+        ];
+        $rows = RejectionLog::recent(50, 3);
+
+        $this->assertSame('honeypot', $rows[0]['reason'], 'form 3 queried fresh, not served form 2\'s cached answer');
+    }
 }

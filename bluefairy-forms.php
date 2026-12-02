@@ -26,7 +26,7 @@ define( 'BFFRM_VERSION', '1.2.0' );
 
 // Schema revision. Bump when install_tables() or the migrations change; the
 // upgrade check below re-runs the installer whenever the stored value is behind.
-define( 'BFFRM_DB_VERSION', '5' );
+define( 'BFFRM_DB_VERSION', '6' );
 define( 'BFFRM_FILE', __FILE__ );
 define( 'BFFRM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BFFRM_URL', plugin_dir_url( __FILE__ ) );

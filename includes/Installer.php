@@ -118,6 +118,12 @@ class Installer {
 		// ------------------------------------------------------------------ //
 		// bffrm_audit_log
 		// ------------------------------------------------------------------ //
+		// idx_action_subject (WPMAP-461) serves RejectionLog::recent()'s
+		// `WHERE action = 'submission.rejected' [AND subject_id = ?] ORDER
+		// BY id DESC LIMIT 50`. None of the other indexes lead with
+		// `action`, so that query was a backward scan of the primary key
+		// until 50 matches turned up — reading a large part of the table
+		// whenever rejections are rare next to every other logged action.
 		$sql_audit = "CREATE TABLE `{$p}bffrm_audit_log` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `action` varchar(64) NOT NULL,
@@ -129,7 +135,8 @@ class Installer {
   PRIMARY KEY  (id),
   KEY idx_subject (subject_type,subject_id),
   KEY idx_actor (actor_id),
-  KEY idx_created_at (created_at)
+  KEY idx_created_at (created_at),
+  KEY idx_action_subject (action,subject_id,id)
 ) {$charset_collate};";
 
 		dbDelta( $sql_audit );
