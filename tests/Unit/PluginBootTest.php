@@ -315,6 +315,10 @@ final class PluginBootTest extends TestCase
                 // WPMAP-469: the delete handler also runs on admin_init, before any
                 // admin chrome, so a redirect from it can never race headers already sent.
                 ['action', 'admin_init', [FormsListPage::class, 'maybe_handle_delete_early'], 10, 1],
+                // WPMAP-492: the save handler, same reasoning — and the same
+                // FormsListPage instance add_menu() registers for the page
+                // callback, so the save outcome recorded here carries through.
+                ['action', 'admin_init', [FormsListPage::class, 'maybe_handle_save_early'], 10, 1],
                 ['action', 'admin_notices', [AdminMenu::class, 'maybe_render_antispam_notice'], 10, 1],
                 // WPMAP-473: the editor init moved out of a bare <script> tag into
                 // wp_add_inline_script(), which needs its own enqueue hook.
