@@ -89,6 +89,14 @@
   form, so a rendered form and its later submission still agree. A bot that
   fetches the form HTML can still see the one name in use there; this removes
   the predictable, site-independent formula, not the field's visibility.
+- **Add-ons had to read the submission from an undocumented global (WPMAP-482).**
+  `bffrm_notification_recipients` passed only the recipients, the form id and
+  the form, so Forms Pro read the payload from `$GLOBALS['bffrmp_current_payload']`,
+  a Pro-prefixed global `Mailer::notify_admin_scheduled()` set around
+  `notify_admin()`. The filter now passes the submission payload as a fourth
+  argument, and the global is no longer set. A callback registered with three
+  accepted arguments is unaffected; an add-on still reading the old global
+  must move to the fourth argument (Forms Pro 1.3.0 does).
 - **Uninstall left the legacy `bffrm_tok_*` transient rows behind (WPMAP-479).**
   Before this release the token endpoint's rate limit wrote one transient per
   client per minute (WPMAP-453 moved it to the object cache). Those names are

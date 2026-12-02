@@ -176,6 +176,22 @@ final class OutputAndLabelsTest extends TestCase
         $this->assertSame([], $GLOBALS['bffrm_test_mail']);
     }
 
+    /** WPMAP-482: an add-on reads the submission from the filter's fourth argument, not a global. */
+    public function test_the_recipients_filter_receives_the_submission_payload(): void
+    {
+        $GLOBALS['bffrm_test_options']['admin_email'] = 'admin@example.test';
+        $seen                                         = null;
+        $GLOBALS['bffrm_test_filters']['bffrm_notification_recipients'][] = static function (array $to, int $id, array $form, array $payload = []) use (&$seen): array {
+            $seen = [$id, $form['title'], $payload];
+            return $to;
+        };
+
+        (new Mailer(new Settings()))->notify_admin(['id' => 4, 'title' => 'Contact'], ['name' => 'Jane'], 5);
+
+        $this->assertSame([4, 'Contact', ['name' => 'Jane']], $seen);
+        $this->assertArrayNotHasKey('bffrmp_current_payload', $GLOBALS, 'no add-on-prefixed global is set any more');
+    }
+
     public function test_erasure_reports_the_rows_anonymised(): void
     {
         $GLOBALS['wpdb']->query_result = 3;
