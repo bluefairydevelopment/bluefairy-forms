@@ -17,10 +17,10 @@
 - **Rate limiting** — DB-backed atomic `INSERT … ON DUPLICATE KEY UPDATE`. Default: 5/min/IP/form. Client IP (`ClientIp`, 1.1.9): REMOTE_ADDR; CF-Connecting-IP only from Cloudflare's published ranges (built in, `bffrm_cloudflare_ranges`); X-Forwarded-For (right-most untrusted hop) / X-Real-IP only from the Trusted Proxies setting (`bffrm_trusted_proxies`). A spoofed header from anywhere else is ignored.
 - **Consent** — a form with `consent_text` refuses a submission without the box ticked (server-side, 1.1.9).
 - **Enable Forms** — off: every submission is refused with a message.
-- **Email notification** — Synchronous `wp_mail()` to notification_email on each new submission.
+- **Email notification** — `wp_mail()` to notification_email on each new submission, sent from WP-Cron (single event `bffrm_notify_admin`, arguments form ID and submission ID) rather than during the submit request, so a slow mail server does not delay the visitor.
 - **Multisite** — Tables created per-site via `wp_initialize_site` hook.
 - **Audit log** — `bffrm_audit_log` table for form create/update/delete events.
-- **Default form** — "Contact" form (name, email, message) seeded on activation.
+- **Default form** — "Contact" form (name, email, message) seeded on first activation only; a site that deletes it does not get it back on update.
 - **CodeMirror editor** — WP bundled CodeMirror used for JSON form config editing (no extra assets).
 
 ### Critical fixes incorporated
@@ -67,6 +67,9 @@ plugin and needs it to stay active.
 - `bffrm_field_wrapper_attributes` — attributes of each field's wrapper `div`; names are reduced to `[a-z0-9_:-]`, `on…` names and non-scalar values are dropped, values are escaped.
 - `bffrm_validate_form_config` — a list of reasons refuses a save under Tools > BlueFairy Forms; the editor keeps what was typed.
 - `schema/form.v1.json` describes `show_if`; this plugin does not evaluate it.
+- `bffrm_loaded` — action fired once, with the plugin version, when the plugin has finished wiring itself; hook it instead of guessing when the plugin is ready.
+- `bffrm_notify_admin` — the WP-Cron event that sends the admin notification (arguments: form ID, submission ID). The e-mail is rebuilt from the database when it runs, so `bffrm_notification_recipients` and related filters run at cron time, not during the submit request; nothing is sent if the form or submission no longer exists.
+- `[bluefairy_form slug="…"]` and the block's `formSlug` attribute select a form by slug and win over `id` / `formId`.
 
 ## Pro (planned)
 
