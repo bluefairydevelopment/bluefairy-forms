@@ -92,7 +92,15 @@ class SubmissionsListTable extends \WP_List_Table {
 		$page     = $this->get_pagenum();
 		$offset   = ( $page - 1 ) * $per_page;
 
-		$this->items = $this->repo->recent( $per_page, $offset, $this->form_id );
+		// WPMAP-484: a sortable header sends orderby/order. The column must be
+		// one this table declares sortable; anything else is the default.
+		// A display preference read from the URL, not a state change: no nonce.
+		$orderby = isset( $_GET['orderby'] ) ? sanitize_key( (string) $_GET['orderby'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$order   = isset( $_GET['order'] ) ? strtoupper( sanitize_key( (string) $_GET['order'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$orderby = array_key_exists( $orderby, $this->get_sortable_columns() ) ? $orderby : 'submitted_at';
+		$order   = 'ASC' === $order ? 'ASC' : 'DESC';
+
+		$this->items = $this->repo->recent( $per_page, $offset, $this->form_id, $orderby, $order );
 		// WPMAP-460: capped — this screen only needs an exact count to
 		// decide how many pages to show, which this cap is already past
 		// deciding by the time it's reached.

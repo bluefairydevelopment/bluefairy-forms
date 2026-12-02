@@ -82,9 +82,11 @@ class SubmissionRepository {
 	/**
 	 * Return the most recent submissions (for admin list).
 	 *
-	 * @param int $limit   Rows to return.
-	 * @param int $offset  Rows to skip.
-	 * @param int $form_id One form's submissions, or 0 for all forms.
+	 * @param int    $limit   Rows to return.
+	 * @param int    $offset  Rows to skip.
+	 * @param int    $form_id One form's submissions, or 0 for all forms.
+	 * @param string $orderby Column to sort by: id or submitted_at (anything else: submitted_at).
+	 * @param string $order ASC or DESC (anything else: DESC).
 	 * @return array<int, array<string, mixed>>
 	 *
 	 * Selects only the columns the admin list renders. It previously used
@@ -94,13 +96,18 @@ class SubmissionRepository {
 	 * none of which are displayed. This method has exactly one caller
 	 * (SubmissionsListTable::prepare_items), so narrowing it is safe.
 	 */
-	public function recent( int $limit = 200, int $offset = 0, int $form_id = 0 ): array {
+	public function recent( int $limit = 200, int $offset = 0, int $form_id = 0, string $orderby = 'submitted_at', string $order = 'DESC' ): array {
 		global $wpdb;
+
+		// WPMAP-484: interpolated, not bound, so resolved against a fixed
+		// list; anything else is the default (see FormRepository::all()).
+		$orderby = in_array( $orderby, [ 'id', 'submitted_at' ], true ) ? $orderby : 'submitted_at';
+		$order   = 'ASC' === strtoupper( $order ) ? 'ASC' : 'DESC';
 
 		if ( $form_id > 0 ) {
 			$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->prepare(
-					"SELECT s.`id`, s.`form_id`, s.`email`, s.`status`, s.`submitted_at`, f.title AS form_title FROM `{$this->table}` s LEFT JOIN `{$wpdb->prefix}bffrm_forms` f ON f.id = s.form_id WHERE s.form_id = %d ORDER BY s.submitted_at DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					"SELECT s.`id`, s.`form_id`, s.`email`, s.`status`, s.`submitted_at`, f.title AS form_title FROM `{$this->table}` s LEFT JOIN `{$wpdb->prefix}bffrm_forms` f ON f.id = s.form_id WHERE s.form_id = %d ORDER BY s.{$orderby} {$order} LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					$form_id,
 					$limit,
 					$offset
@@ -110,7 +117,7 @@ class SubmissionRepository {
 		} else {
 			$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->prepare(
-					"SELECT s.`id`, s.`form_id`, s.`email`, s.`status`, s.`submitted_at`, f.title AS form_title FROM `{$this->table}` s LEFT JOIN `{$wpdb->prefix}bffrm_forms` f ON f.id = s.form_id ORDER BY s.submitted_at DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					"SELECT s.`id`, s.`form_id`, s.`email`, s.`status`, s.`submitted_at`, f.title AS form_title FROM `{$this->table}` s LEFT JOIN `{$wpdb->prefix}bffrm_forms` f ON f.id = s.form_id ORDER BY s.{$orderby} {$order} LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					$limit,
 					$offset
 				),

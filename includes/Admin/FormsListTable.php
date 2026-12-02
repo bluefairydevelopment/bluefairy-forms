@@ -83,7 +83,16 @@ class FormsListTable extends \WP_List_Table {
 	 */
 	public function prepare_items(): void {
 		$this->_column_headers = [ $this->get_columns(), [], $this->get_sortable_columns() ];
-		$this->items           = $this->repo->all();
+
+		// WPMAP-484: a sortable header sends orderby/order. The column must be
+		// one this table declares sortable; anything else is the default.
+		// A display preference read from the URL, not a state change: no nonce.
+		$orderby = isset( $_GET['orderby'] ) ? sanitize_key( (string) $_GET['orderby'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$order   = isset( $_GET['order'] ) ? strtoupper( sanitize_key( (string) $_GET['order'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$orderby = array_key_exists( $orderby, $this->get_sortable_columns() ) ? $orderby : 'id';
+		$order   = 'ASC' === $order ? 'ASC' : 'DESC';
+
+		$this->items = $this->repo->all( 200, 0, $orderby, $order );
 	}
 
 	/**
