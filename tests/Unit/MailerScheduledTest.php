@@ -95,11 +95,12 @@ final class MailerScheduledTest extends TestCase {
 		$this->assertSame( [], $GLOBALS['bffrm_test_mail'] );
 	}
 
-	public function test_the_legacy_payload_global_is_visible_to_the_recipients_filter_and_cleared_after(): void {
+	/** WPMAP-482: the scheduled send passes the payload as the filter's fourth argument, not a global. */
+	public function test_the_recipients_filter_receives_the_payload_as_its_fourth_argument(): void {
 		self::database( self::FORM, [ 'id' => 17, 'form_id' => 9, 'payload_plaintext' => '{"name":"Dana"}' ] );
 		$seen = null;
-		$GLOBALS['bffrm_test_filters']['bffrm_notification_recipients'][] = static function ( array $to ) use ( &$seen ): array {
-			$seen = $GLOBALS['bffrmp_current_payload'] ?? null;
+		$GLOBALS['bffrm_test_filters']['bffrm_notification_recipients'][] = static function ( array $to, int $id, array $form, array $payload = [] ) use ( &$seen ): array {
+			$seen = $payload;
 			return $to;
 		};
 
