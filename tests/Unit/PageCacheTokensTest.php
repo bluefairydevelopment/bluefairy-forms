@@ -60,7 +60,7 @@ final class PageCacheTokensTest extends TestCase
 
     public function test_the_endpoint_returns_a_fresh_nonce_and_time_token_uncached(): void
     {
-        $response = (new TokenEndpoint(new Settings()))->tokens(['form_id' => 4]);
+        $response = (new TokenEndpoint(new Settings()))->tokens(new \WP_REST_Request(['form_id' => 4]));
 
         $this->assertSame(200, $response->get_status());
         $this->assertMatchesRegularExpression('/^[0-9a-f]{10}$/', $response->get_data()['nonce']);
@@ -77,19 +77,19 @@ final class PageCacheTokensTest extends TestCase
     public function test_an_unknown_form_is_not_found(): void
     {
         $GLOBALS['bffrm_test_rows'] = [];
-        $this->assertSame(404, (new TokenEndpoint(new Settings()))->tokens(['form_id' => 9])->get_status());
+        $this->assertSame(404, (new TokenEndpoint(new Settings()))->tokens(new \WP_REST_Request(['form_id' => 9]))->get_status());
     }
 
     public function test_the_endpoint_is_rate_limited_per_address(): void
     {
         $endpoint = new TokenEndpoint(new Settings());
         for ($i = 1; $i <= TokenEndpoint::LIMIT; $i++) {
-            $this->assertSame(200, $endpoint->tokens(['form_id' => 4])->get_status(), 'request ' . $i);
+            $this->assertSame(200, $endpoint->tokens(new \WP_REST_Request(['form_id' => 4]))->get_status(), 'request ' . $i);
         }
-        $this->assertSame(429, $endpoint->tokens(['form_id' => 4])->get_status());
+        $this->assertSame(429, $endpoint->tokens(new \WP_REST_Request(['form_id' => 4]))->get_status());
 
         $_SERVER['REMOTE_ADDR'] = '192.0.2.11';
-        $this->assertSame(200, $endpoint->tokens(['form_id' => 4])->get_status(), 'another address has its own count');
+        $this->assertSame(200, $endpoint->tokens(new \WP_REST_Request(['form_id' => 4]))->get_status(), 'another address has its own count');
     }
 
     /**
@@ -100,7 +100,7 @@ final class PageCacheTokensTest extends TestCase
      */
     public function test_the_rate_limit_is_counted_through_the_object_cache_not_a_transient(): void
     {
-        (new TokenEndpoint(new Settings()))->tokens(['form_id' => 4]);
+        (new TokenEndpoint(new Settings()))->tokens(new \WP_REST_Request(['form_id' => 4]));
 
         $this->assertSame([], $GLOBALS['bffrm_test_transients'], 'no transient was read or written');
         $this->assertNotSame([], $GLOBALS['bffrm_test_cache'][\BlueFairy\Forms\FormRepository::CACHE_GROUP] ?? [], 'the count went through the object cache instead');

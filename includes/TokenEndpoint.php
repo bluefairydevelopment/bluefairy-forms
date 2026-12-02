@@ -77,7 +77,7 @@ final class TokenEndpoint {
 	 *
 	 * @param \WP_REST_Request $request The request (form_id).
 	 */
-	public function tokens( $request ): \WP_REST_Response {
+	public function tokens( \WP_REST_Request $request ): \WP_REST_Response {
 		PageCache::bypass();
 		$form_id = (int) $request['form_id'];
 

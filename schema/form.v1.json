@@ -31,6 +31,73 @@
       "type": "string",
       "description": "Optional: GDPR consent checkbox text. When present, a required checkbox is rendered."
     },
+    "captcha_provider": {
+      "type": "string",
+      "description": "CAPTCHA provider for this form: none, recaptcha_v3, hcaptcha or turnstile (requires Forms Pro)."
+    },
+    "close_date": {
+      "type": "string",
+      "description": "Requires Forms Pro. Form stops accepting submissions after this date/time."
+    },
+    "close_message": {
+      "type": "string",
+      "description": "Requires Forms Pro. Message shown once the form has closed."
+    },
+    "confirmation_body_html": {
+      "type": "string",
+      "description": "Requires Forms Pro. HTML body of the confirmation email sent to the submitter."
+    },
+    "confirmation_enabled": {
+      "type": "boolean",
+      "description": "Requires Forms Pro. Whether to send a confirmation email to the submitter."
+    },
+    "confirmation_subject": {
+      "type": "string",
+      "description": "Requires Forms Pro. Subject line of the confirmation email."
+    },
+    "confirmation_to_field": {
+      "type": "string",
+      "description": "Requires Forms Pro. Id of the field whose value is the confirmation email's recipient address."
+    },
+    "limit_message": {
+      "type": "string",
+      "description": "Requires Forms Pro. Message shown once the submission limit is reached."
+    },
+    "max_submissions": {
+      "type": "integer",
+      "description": "Requires Forms Pro. Maximum number of submissions this form accepts."
+    },
+    "notification_cc": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Requires Forms Pro. Additional recipients for the admin notification email."
+    },
+    "notification_from_email": {
+      "type": "string",
+      "description": "Requires Forms Pro. Custom From address for the admin notification email; supports {{fieldid}} substitution."
+    },
+    "notification_from_name": {
+      "type": "string",
+      "description": "Requires Forms Pro. Custom From name for the admin notification email; supports {{fieldid}} substitution."
+    },
+    "open_date": {
+      "type": "string",
+      "description": "Requires Forms Pro. Form does not accept submissions before this date/time."
+    },
+    "open_message": {
+      "type": "string",
+      "description": "Requires Forms Pro. Message shown before the form has opened."
+    },
+    "webhook_secret": {
+      "type": "string",
+      "description": "Requires Forms Pro. Secret used to sign the webhook request body."
+    },
+    "webhook_url": {
+      "type": "string",
+      "description": "Requires Forms Pro. URL a webhook is sent to on each submission."
+    },
     "fields": {
       "type": "array",
       "minItems": 1,
@@ -61,7 +128,8 @@
               "radio",
               "checkbox",
               "number",
-              "date"
+              "date",
+              "file"
             ],
             "description": "HTML input type."
           },
