@@ -21,11 +21,18 @@ class Installer {
 	 * Run on plugin activation.
 	 */
 	public function activate(): void {
+		// Read before anything writes it: no stored revision at all means this
+		// site has never run the plugin's schema. A stored revision, however old,
+		// means an update re-ran activate() from admin_init (WPMAP-480).
+		$first_activation = false === get_option( 'bffrm_db_version', false );
+
 		$this->install_tables();
 		$this->maybe_run_migrations();
 		$this->maybe_seed_default_settings();
 		$this->maybe_generate_ip_hmac_key();
-		$this->maybe_seed_default_form();
+		if ( $first_activation ) {
+			$this->maybe_seed_default_form();
+		}
 		$this->schedule_events();
 		update_option( 'bffrm_db_version', BFFRM_DB_VERSION );
 	}
@@ -180,7 +187,8 @@ class Installer {
 	}
 
 	/**
-	 * Insert a default "Contact" form on first activation.
+	 * Insert a default "Contact" form. Only activate() on a first activation
+	 * calls this: a site that deleted the form must not get it back on an update.
 	 */
 	private function maybe_seed_default_form(): void {
 		global $wpdb;

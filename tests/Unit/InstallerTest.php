@@ -172,13 +172,27 @@ final class InstallerTest extends TestCase
         (new Installer())->activate();
 
         $this->assertCount(4, $GLOBALS['bffrm_test_dbdelta'], 'dbDelta still runs: it adds what a new revision brings');
-        $this->assertSame(["SELECT COUNT(*) FROM `wp_bffrm_forms` WHERE slug = 'contact'"], $this->db->queries, 'no ALTER at revision 3');
+        $this->assertSame([], $this->db->queries, 'no ALTER at revision 3, and the Contact form is not even looked for');
         $this->assertSame([], $GLOBALS['bffrm_test_added_options']);
         $this->assertSame([], $this->db->inserts);
         $this->assertSame([], $GLOBALS['bffrm_test_scheduled']);
         $this->assertSame(['enabled' => false], $GLOBALS['bffrm_test_options']['bffrm_settings']);
         $this->assertSame('existing-key', $GLOBALS['bffrm_test_options']['bffrm_ip_hmac_key']);
         $this->assertSame('4', $GLOBALS['bffrm_test_options']['bffrm_db_version']);
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function test_an_update_does_not_re_seed_a_contact_form_the_site_deleted(): void
+    {
+        define('BFFRM_DB_VERSION', '4');
+        $GLOBALS['bffrm_test_options'] = ['bffrm_db_version' => '2']; // An old but present revision.
+        $this->db->var                 = '0'; // The owner hard-deleted the Contact form.
+
+        (new Installer())->activate();
+
+        $this->assertSame([], $this->db->inserts, 'the deleted Contact form stays deleted');
+        $this->assertSame('4', $GLOBALS['bffrm_test_options']['bffrm_db_version'], 'the update itself still completes');
     }
 
     #[RunInSeparateProcess]
