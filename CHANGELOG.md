@@ -45,6 +45,20 @@
   starter config.
 
 ### Fixed
+- **The admin notification email no longer slows the visitor's form submit
+  (WPMAP-496).** `Mailer::notify_admin()` called `wp_mail()` inside the
+  `admin-post.php` request that handles the submit, so a slow or unreachable
+  SMTP server added its whole connect and send time to every visitor's
+  response, and the visitor waited on it before being redirected. The
+  submission now books a WP-Cron event (`bffrm_notify_admin`, due
+  immediately, carrying only the form and submission IDs) and returns; the
+  new `Mailer::notify_admin_scheduled()` rebuilds the form and the payload
+  from the database when the event runs, reading the payload through
+  `PayloadValue::for_display()` so it is still right when Forms Pro has
+  encrypted it, and then sends the same email as before. If the form is
+  deleted or the submission erased before the event runs, nothing is sent.
+  The email now leaves on the next WP-Cron run (the next page load, or the
+  system cron on a site with `DISABLE_WP_CRON`) rather than during the submit.
 - **Uninstall left the legacy `bffrm_tok_*` transient rows behind (WPMAP-479).**
   Before this release the token endpoint's rate limit wrote one transient per
   client per minute (WPMAP-453 moved it to the object cache). Those names are

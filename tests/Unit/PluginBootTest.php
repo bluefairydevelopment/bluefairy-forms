@@ -21,6 +21,7 @@ use BlueFairy\Forms\Admin\AdminMenu;
 use BlueFairy\Forms\Admin\FormsListPage;
 use BlueFairy\Forms\Cli\CliCommands;
 use BlueFairy\Forms\GdprHandler;
+use BlueFairy\Forms\Mailer;
 use BlueFairy\Forms\PageCache;
 use BlueFairy\Forms\Plugin;
 use BlueFairy\Forms\Settings;
@@ -102,6 +103,8 @@ final class PluginBootTest extends TestCase
             [
                 ['action', 'init', 'Closure', 10, 1],
                 ['action', 'bffrm_prune_audit_log', 'Closure', 10, 1],
+                // WPMAP-496: the admin notification is sent by cron, with the two IDs.
+                ['action', 'bffrm_notify_admin', [Mailer::class, 'notify_admin_scheduled'], 10, 2],
                 ['action', 'admin_post_bffrm_submit', [SubmissionHandler::class, 'handle'], 10, 1],
                 ['action', 'admin_post_nopriv_bffrm_submit', [SubmissionHandler::class, 'handle'], 10, 1],
                 ['action', 'wp_ajax_bffrm_nonce', 'Closure', 10, 1],
@@ -119,11 +122,12 @@ final class PluginBootTest extends TestCase
         $this->assertSame([], $GLOBALS['bffrm_test_cli']);
 
         $added = $GLOBALS['bffrm_test_added'];
-        $this->assertSame($added[2][2][0], $added[3][2][0], 'one handler serves visitors and users');
-        $this->assertSame($added[8][2][0], $added[9][2][0], 'one privacy handler');
+        $this->assertSame($added[3][2][0], $added[4][2][0], 'one handler serves visitors and users');
+        $this->assertSame($added[9][2][0], $added[10][2][0], 'one privacy handler');
         $settings = Plugin::instance()->get_settings();
-        $this->assertSame($settings, self::private_property($added[2][2][0], 'settings'), 'the handler uses the plugin\'s settings');
-        $this->assertSame($settings, self::private_property($added[7][2][0], 'settings'), 'so does the token endpoint');
+        $this->assertSame($settings, self::private_property($added[3][2][0], 'settings'), 'the handler uses the plugin\'s settings');
+        $this->assertSame($settings, self::private_property($added[8][2][0], 'settings'), 'so does the token endpoint');
+        $this->assertSame($settings, self::private_property($added[2][2][0], 'settings'), 'so does the cron-run mailer (WPMAP-496)');
     }
 
     public function test_the_block_is_registered_from_its_block_json_on_init(): void
@@ -319,7 +323,7 @@ final class PluginBootTest extends TestCase
 
         Plugin::instance()->boot();
 
-        $admin = array_slice(self::hooks(), 11);
+        $admin = array_slice(self::hooks(), 12);
         $this->assertSame(
             [
                 ['action', 'admin_menu', [AdminMenu::class, 'add_menu'], 10, 1],
@@ -339,7 +343,7 @@ final class PluginBootTest extends TestCase
             ],
             $admin
         );
-        $menu = $GLOBALS['bffrm_test_added'][11][2][0];
+        $menu = $GLOBALS['bffrm_test_added'][12][2][0];
         $this->assertSame(Plugin::instance()->get_settings(), self::private_property($menu, 'settings'));
     }
 }

@@ -302,16 +302,13 @@ class SubmissionHandler {
 		do_action( 'bffrm_submission_created', $form_id, $submission_id, $form, $payload );
 
 		// ------------------------------------------------------------------ //
-		// Email notification (M6 — synchronous).
+		// Email notification (WPMAP-496 — deferred to WP-Cron).
 		// ------------------------------------------------------------------ //
-		$mailer = new Mailer( $this->settings );
-		// The payload is passed to notify_admin() directly. The superglobal is
-		// retained ONLY so an add-on written against the old contract keeps
-		// working; new code should read the $payload argument on the
-		// bffrm_notification_recipients filter instead.
-		$GLOBALS['bffrmp_current_payload'] = $payload;
-		$mailer->notify_admin( $form, $payload, $submission_id );
-		unset( $GLOBALS['bffrmp_current_payload'] );
+		// Not sent here: a slow or unreachable SMTP server would add its whole
+		// connect/send time to the visitor's submit response. Only the IDs are
+		// passed; Mailer::notify_admin_scheduled() rebuilds the form and payload
+		// from the database when the event runs.
+		wp_schedule_single_event( time(), Mailer::NOTIFY_HOOK, [ $form_id, $submission_id ] );
 
 		// ------------------------------------------------------------------ //
 		// Redirect to success URL.

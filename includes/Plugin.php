@@ -144,6 +144,10 @@ final class Plugin {
 			}
 		);
 
+		// WPMAP-496: the admin notification is sent from cron, not from the
+		// submission request. Bound here for the same reason as the prune above.
+		add_action( Mailer::NOTIFY_HOOK, [ new Mailer( $this->settings ), 'notify_admin_scheduled' ], 10, 2 );
+
 		add_action( 'admin_post_bffrm_submit', [ $handler, 'handle' ] );
 		add_action( 'admin_post_nopriv_bffrm_submit', [ $handler, 'handle' ] );
 	}
