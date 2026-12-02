@@ -98,7 +98,8 @@ final class InstallerTest extends TestCase
   PRIMARY KEY  (id),
   KEY idx_subject (subject_type,subject_id),
   KEY idx_actor (actor_id),
-  KEY idx_created_at (created_at)
+  KEY idx_created_at (created_at),
+  KEY idx_action_subject (action,subject_id,id)
 ) {$c};",
             ],
             $GLOBALS['bffrm_test_dbdelta']

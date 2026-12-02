@@ -62,6 +62,16 @@
   now also takes an optional cap — the admin list passes 10,000, so a form
   holding hundreds of thousands of rows no longer re-scans all of them just
   to report how many pages exist.
+- **The refused-submissions panel on the submissions screen could scan a
+  large part of the audit log on every page load (WPMAP-461).** None of
+  `bffrm_audit_log`'s indexes lead with `action`, so `WHERE action =
+  'submission.rejected' [AND subject_id = ?] ORDER BY id DESC LIMIT 50`
+  was a backward scan of the primary key until 50 matches turned up — a
+  large part of the table whenever refusals are rare next to every other
+  logged action. Added `idx_action_subject (action, subject_id, id)`, and
+  the panel's result is now cached in a 60-second transient so reloading
+  the screen, or paging through the submissions list above it, doesn't
+  repeat the query within that window.
 - **Saving a form under Tools > BlueFairy Forms could report success when
   nothing was saved (WPMAP-492).** A duplicate slug makes `insert()` write
   nothing and return `0`; a write failure makes `update()` return `false`.
