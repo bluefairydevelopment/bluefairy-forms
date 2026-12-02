@@ -33,15 +33,13 @@ final class SpamCheckerTest extends TestCase
     }
 
     // ------------------------------------------------------------------ //
-    // Honeypot field name is deterministic (same crc32 formula both sides)
+    // Honeypot field name is deterministic (HMAC-keyed formula both sides)
     // ------------------------------------------------------------------ //
 
     #[DataProvider('formTypeProvider')]
     public function test_honeypot_field_is_detected_consistently(string $form_type): void
     {
-        $pool  = ['website2','address_confirm','phone_verify','url_field','email_confirm2','contact_url','homepage_field','site_address'];
-        $index = (crc32($form_type) & 0x7FFFFFFF) % 8;
-        $field = $pool[$index];
+        $field = $this->honeypot_name($form_type, $this->hmac_key);
 
         // Filled honeypot → spam regardless of timetrap.
         $this->assertTrue($this->checker->is_spam([$field => 'bot'], $form_type, '127.0.0.1', ''));
@@ -64,17 +62,85 @@ final class SpamCheckerTest extends TestCase
     }
 
     // ------------------------------------------------------------------ //
+    // WPMAP-488: the honeypot name depends on the site's secret
+    // ------------------------------------------------------------------ //
+
+    /** Names SpamChecker::FIELD_POOL, in order. */
+    private const POOL = ['website2','address_confirm','phone_verify','url_field','email_confirm2','contact_url','homepage_field','site_address'];
+
+    /** The field SpamChecker should pick for a form type under a given key. */
+    private function honeypot_name(string $form_type, string $key): string
+    {
+        return self::POOL[hexdec(substr(hash_hmac('sha256', $form_type, $key), 0, 8)) % count(self::POOL)];
+    }
+
+    /** The honeypot name SpamChecker renders for a form type under a given key. */
+    private function rendered_honeypot_name(string $form_type, string $key): string
+    {
+        $settings = $this->createMock(Settings::class);
+        $settings->method('get')->willReturnMap([
+            ['honeypot_enabled', true, true],
+            ['min_time_seconds', 3, 3],
+        ]);
+        $settings->method('get_ip_hmac_key')->willReturn($key);
+
+        ob_start();
+        (new SpamChecker($settings))->render_fields($form_type);
+        $html = (string) ob_get_clean();
+
+        $this->assertSame(1, preg_match('/<input type="text" id="bfas_[^"]+" name="([^"]+)"/', $html, $m));
+        return $m[1];
+    }
+
+    public function test_honeypot_name_is_stable_for_the_same_key(): void
+    {
+        $key   = str_repeat('a', 64);
+        $first = $this->rendered_honeypot_name('bffrm_1', $key);
+
+        $this->assertSame($first, $this->rendered_honeypot_name('bffrm_1', $key), 'render is repeatable');
+        $this->assertSame($first, $this->honeypot_name('bffrm_1', $key), 'render matches the keyed derivation');
+
+        // The check path agrees with the render path: the rendered name, filled, is caught.
+        $settings = $this->createMock(Settings::class);
+        $settings->method('get')->willReturnMap([
+            ['honeypot_enabled', true, true],
+            ['min_time_seconds', 3, 3],
+        ]);
+        $settings->method('get_ip_hmac_key')->willReturn($key);
+        $this->assertTrue((new SpamChecker($settings))->is_spam([$first => 'bot'], 'bffrm_1', '127.0.0.1', ''));
+    }
+
+    public function test_honeypot_name_depends_on_the_hmac_key(): void
+    {
+        // Two sites (different secrets) must not share a mapping for the same form type.
+        // Find keys that differ for 'bffrm_1' under the keyed derivation, so the
+        // assertion is not at the mercy of an 1-in-8 collision.
+        $key_a = str_repeat('a', 64);
+        $key_b = null;
+        foreach (['b', 'c', 'd', 'e', 'f', '1', '2', '3'] as $ch) {
+            if ($this->honeypot_name('bffrm_1', str_repeat($ch, 64)) !== $this->honeypot_name('bffrm_1', $key_a)) {
+                $key_b = str_repeat($ch, 64);
+                break;
+            }
+        }
+        $this->assertNotNull($key_b, 'test setup: found a key with a different mapping');
+
+        $this->assertNotSame(
+            $this->rendered_honeypot_name('bffrm_1', $key_a),
+            $this->rendered_honeypot_name('bffrm_1', $key_b),
+            'same form type, different secret, different honeypot name'
+        );
+    }
+
+    // ------------------------------------------------------------------ //
     // Honeypot: filled field is spam
     // ------------------------------------------------------------------ //
 
     public function test_filled_honeypot_is_spam(): void
     {
         // Determine which field name is used for this form_type.
-        // bffrm_1 → index = crc32('bffrm_1') & 0x7FFFFFFF % 8
-        $pool     = ['website2','address_confirm','phone_verify','url_field','email_confirm2','contact_url','homepage_field','site_address'];
         $form_type = 'bffrm_1';
-        $index    = (crc32($form_type) & 0x7FFFFFFF) % 8;
-        $field    = $pool[$index];
+        $field     = $this->honeypot_name($form_type, $this->hmac_key);
 
         $post = [$field => 'bot was here'];
         $this->assertTrue($this->checker->is_spam($post, $form_type, '127.0.0.1', ''));
@@ -82,10 +148,8 @@ final class SpamCheckerTest extends TestCase
 
     public function test_empty_honeypot_is_not_spam(): void
     {
-        $pool     = ['website2','address_confirm','phone_verify','url_field','email_confirm2','contact_url','homepage_field','site_address'];
         $form_type = 'bffrm_1';
-        $index    = (crc32($form_type) & 0x7FFFFFFF) % 8;
-        $field    = $pool[$index];
+        $field     = $this->honeypot_name($form_type, $this->hmac_key);
 
         // Provide a valid timetrap token to pass that check too.
         $token = $this->build_valid_token($form_type, elapsed: 5);
@@ -152,9 +216,7 @@ final class SpamCheckerTest extends TestCase
         $token     = $this->build_valid_token($form_type, elapsed: 5);
 
         // Need empty honeypot field to avoid honeypot check triggering.
-        $pool  = ['website2','address_confirm','phone_verify','url_field','email_confirm2','contact_url','homepage_field','site_address'];
-        $index = (crc32($form_type) & 0x7FFFFFFF) % 8;
-        $field = $pool[$index];
+        $field = $this->honeypot_name($form_type, $this->hmac_key);
 
         $post = [$field => '', 'bffrm_tk_' . $form_type => $token];
         $this->assertFalse($this->checker->is_spam($post, $form_type, '127.0.0.1', ''));

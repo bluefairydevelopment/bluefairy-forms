@@ -79,6 +79,16 @@
   the old order). `Renderer::render_field()` no longer escapes a label and
   placeholder a second time or computes two unused textarea variables; the
   output is unchanged. (Pro's L9 and L13 are a separate change in Forms Pro.)
+- **The honeypot field's name could be worked out from the public form id (WPMAP-488).**
+  `SpamChecker::honeypot_field_name()` picked one of eight fixed names from
+  `crc32( form_type )` alone, so a bot that knew the form id knew which hidden
+  input to leave out, on every site. The name is now chosen with an HMAC of the
+  form type keyed by the site's own secret (`Settings::get_ip_hmac_key()`), so
+  the same form id maps to a different name on different sites and the mapping
+  cannot be derived from the plugin source. The name stays stable per site and
+  form, so a rendered form and its later submission still agree. A bot that
+  fetches the form HTML can still see the one name in use there; this removes
+  the predictable, site-independent formula, not the field's visibility.
 - **Uninstall left the legacy `bffrm_tok_*` transient rows behind (WPMAP-479).**
   Before this release the token endpoint's rate limit wrote one transient per
   client per minute (WPMAP-453 moved it to the object cache). Those names are

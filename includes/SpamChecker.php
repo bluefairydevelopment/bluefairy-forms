@@ -169,12 +169,17 @@ class SpamChecker {
 	// ------------------------------------------------------------------ //
 
 	/**
-	 * The honeypot field's name for this form type (stable per type).
+	 * The honeypot field's name for this form type (stable per type and site).
+	 *
+	 * Keyed with the site's HMAC secret, so the name cannot be worked out from
+	 * the public form id alone (WPMAP-488); the render and check paths both
+	 * come through here, so they always agree.
 	 *
 	 * @param string $form_type The form type, bffrm_{form_id}.
 	 */
 	private function honeypot_field_name( string $form_type ): string {
-		$index = ( crc32( $form_type ) & 0x7FFFFFFF ) % 8;
+		$hmac  = hash_hmac( 'sha256', $form_type, $this->settings->get_ip_hmac_key() );
+		$index = hexdec( substr( $hmac, 0, 8 ) ) % count( self::FIELD_POOL );
 		return self::FIELD_POOL[ $index ];
 	}
 
