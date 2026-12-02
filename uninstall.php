@@ -24,6 +24,12 @@ function bffrm_uninstall_site(): void {
 	$bffrm_settings = get_option( 'bffrm_settings', [] );
 	$bffrm_remove   = is_array( $bffrm_settings ) && ! empty( $bffrm_settings['remove_data_on_uninstall'] );
 
+	// WPMAP-479: opt-in on purpose. Remove Data on Uninstall defaults to OFF, so a
+	// plain delete removes nothing. That is an intentional, product-owner-approved
+	// exception to the "uninstall removes everything the plugin created" house rule
+	// (the WooCommerce / Yoast / Contact Form 7 convention: silently destroying a
+	// site's data by default is worse than leaving it). It is not an oversight;
+	// do not tighten it without a new decision.
 	if ( ! $bffrm_remove ) {
 		return;
 	}
@@ -53,6 +59,16 @@ function bffrm_uninstall_site(): void {
 	// _transient_timeout_ row. delete_option() on the bare key matched nothing, so
 	// both rows survived a "Remove Data on Uninstall" run that promised otherwise.
 	delete_transient( 'bffrm_antispam_notice_dismissed' );
+
+	// WPMAP-479: legacy token rate-limit transients. Before 1.2.0 (WPMAP-453)
+	// TokenEndpoint::over_limit() wrote one bffrm_tok_<hash>_<minute> transient per
+	// client per minute; it now counts in the object cache. An expired transient is
+	// only deleted when it is read, and these names are never read again, so rows
+	// from an upgraded site sit in wp_options for good. The name varies per client
+	// and minute, so there is no key to delete_transient(); match the prefix. The
+	// backslashes keep the LIKE underscores literal. Gated on the opt-in above like
+	// every other removal in this function.
+	$wpdb->query( "DELETE FROM `{$wpdb->prefix}options` WHERE option_name LIKE '\\_transient\\_bffrm\\_tok\\_%' OR option_name LIKE '\\_transient\\_timeout\\_bffrm\\_tok\\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 }
 
 if ( is_multisite() ) {

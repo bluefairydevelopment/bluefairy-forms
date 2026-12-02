@@ -45,6 +45,16 @@
   starter config.
 
 ### Fixed
+- **Uninstall left the legacy `bffrm_tok_*` transient rows behind (WPMAP-479).**
+  Before this release the token endpoint's rate limit wrote one transient per
+  client per minute (WPMAP-453 moved it to the object cache). Those names are
+  never read again, so an expired row is never purged and stayed in
+  `wp_options` on an upgraded site. `uninstall.php` now deletes the
+  `_transient_bffrm_tok_*` and `_transient_timeout_bffrm_tok_*` rows, under the
+  same Remove Data on Uninstall check as the rest of its cleanup. The
+  opt-in default itself was reviewed and confirmed as an intentional,
+  approved exception to the uninstall rule (not changed, not a bug); a comment
+  in `uninstall.php` now says so.
 - **A spam flood wrote one audit row per rejected post (WPMAP-465).**
   The rate limiter stopped a flooding address from being processed, but
   `SubmissionHandler::reject()` still inserted a `submission.rejected` row

@@ -69,4 +69,50 @@ final class EraseAndUninstallTest extends TestCase
         $this->assertStringContainsString('DROP TABLE IF EXISTS `wp_3_bffrm_submissions`', $drops);
         $this->assertStringNotContainsString('wp_2_bffrm', $drops, 'a site that kept its data keeps it');
     }
+
+    /**
+     * @return list<string> every query uninstall.php ran for one single site.
+     */
+    private function run_uninstall_for_single_site(bool $remove): array
+    {
+        $GLOBALS['bffrm_test_dropped'] = [];
+        eval('
+            function is_multisite() { return false; }
+            function delete_option($name) { return true; }
+            function delete_transient($name) { return true; }
+        ');
+        $GLOBALS['wpdb'] = new class () {
+            public string $prefix = 'wp_';
+            public function query(string $q) { $GLOBALS['bffrm_test_dropped'][] = $q; return 1; }
+        };
+        $GLOBALS['bffrm_test_option_cb'] = static fn (string $name, $default) => 'bffrm_settings' === $name
+            ? ['remove_data_on_uninstall' => $remove]
+            : $default;
+        define('WP_UNINSTALL_PLUGIN', 'bluefairy-forms/bluefairy-forms.php');
+
+        include dirname(__DIR__, 2) . '/uninstall.php';
+
+        return $GLOBALS['bffrm_test_dropped'];
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function test_uninstall_deletes_the_legacy_token_transient_value_and_timeout_rows(): void
+    {
+        $queries = $this->run_uninstall_for_single_site(true);
+
+        $deletes = array_values(array_filter($queries, static fn (string $q): bool => str_starts_with($q, 'DELETE FROM')));
+        $this->assertCount(1, $deletes, 'one prefix DELETE against the options table');
+        $this->assertStringContainsString('`wp_options`', $deletes[0]);
+        $this->assertStringContainsString("LIKE '\\_transient\\_bffrm\\_tok\\_%'", $deletes[0], 'the value rows');
+        $this->assertStringContainsString("LIKE '\\_transient\\_timeout\\_bffrm\\_tok\\_%'", $deletes[0], 'the timeout rows');
+        $this->assertStringContainsString('DROP TABLE IF EXISTS `wp_bffrm_submissions`', implode("\n", $queries), 'control: the rest of the cleanup ran');
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function test_the_token_transient_cleanup_respects_remove_data_on_uninstall(): void
+    {
+        $this->assertSame([], $this->run_uninstall_for_single_site(false), 'a site that kept its data runs no query at all');
+    }
 }
