@@ -103,15 +103,19 @@ final class TokenEndpoint {
 	/**
 	 * Count this address's requests in the current minute; true past LIMIT.
 	 *
-	 * WPMAP-453: counted through the object cache, not a transient. A
-	 * transient is a wp_options row on any site without a persistent object
-	 * cache (most shared hosting) — this endpoint runs on every anonymous
-	 * page view that shows a form, so that was up to two extra option writes
-	 * per view, and options.php's own autoloaded-options cache is never
-	 * useful here (the count changes every request by definition). Without
-	 * a persistent object cache the count still resets every request — this
-	 * endpoint is simply not rate-limited there, rather than silently
-	 * costing every page view a database write to stay limited.
+	 * WPMAP-453 counted this through the object cache instead of a
+	 * transient, to spare a wp_options write on every anonymous page view.
+	 * WPMAP-497: that only works with a persistent object cache (Redis,
+	 * Memcached) — WordPress's own default object cache is in-memory and
+	 * per-request, so the count never survives to the next request on
+	 * ordinary hosting and the limit silently never fires. Counted through
+	 * the same DB-backed RateLimiter SubmissionHandler uses instead, with
+	 * form_id 0 as a sentinel for "any form" (real form IDs auto-increment
+	 * from 1, so 0 never collides). WPMAP-453's other change — the client
+	 * script's data-bffrm-rendered freshness check (form-tokens.js) — means
+	 * this endpoint is no longer hit on every anonymous page view, only on
+	 * a genuinely stale cache hit, so the write this reintroduces is far
+	 * rarer than the one WPMAP-453 originally removed.
 	 *
 	 * @param string $ip  The client address.
 	 * @param string $key The HMAC key ('' hashes with plain SHA-256).
@@ -120,12 +124,9 @@ final class TokenEndpoint {
 		// WPMAP-471 made Settings::get_ip_hmac_key() always return a key;
 		// WPMAP-494 removes the plain-hash fallback that was dead code
 		// once that landed.
-		$hash  = hash_hmac( 'sha256', $ip, $key );
-		$name  = 'bffrm_tok_' . substr( $hash, 0, 32 ) . '_' . gmdate( 'YmdHi' );
-		$count = (int) wp_cache_get( $name, FormRepository::CACHE_GROUP ) + 1;
-		wp_cache_set( $name, $count, FormRepository::CACHE_GROUP, 120 );
+		$hash = hash_hmac( 'sha256', $ip, $key );
 
-		return $count > self::LIMIT;
+		return ( new RateLimiter( self::LIMIT ) )->is_limited( $hash, 0 );
 	}
 
 	/**

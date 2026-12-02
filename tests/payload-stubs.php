@@ -59,9 +59,34 @@ final class BFFRM_Test_Wpdb
     /** @var string[] */
     public array $queries = [];
 
-    public function query(string $query) { $this->queries[] = $query; return 1; }
+    /**
+     * In-memory stand-in for the bffrm_rate_limits table's counts, keyed by
+     * "ip_hash|form_id|window_key" — so RateLimiter::is_limited() actually
+     * accumulates across calls here, the way the real upsert does.
+     *
+     * @var array<string, int>
+     */
+    private array $rate_counts = [];
 
-    public function get_var(string $query) { $this->queries[] = $query; return 0; }
+    public function query(string $query)
+    {
+        $this->queries[] = $query;
+        if (preg_match("/INSERT INTO `wp_bffrm_rate_limits`.*VALUES \('([^']*)', (\d+), '([^']*)'/s", $query, $m)) {
+            $key = $m[1] . '|' . $m[2] . '|' . $m[3];
+            $this->rate_counts[$key] = ($this->rate_counts[$key] ?? 0) + 1;
+        }
+        return 1;
+    }
+
+    public function get_var(string $query)
+    {
+        $this->queries[] = $query;
+        if (preg_match("/SELECT `count` FROM `wp_bffrm_rate_limits` WHERE `ip_hash` = '([^']*)' AND `form_id` = (\d+) AND `window_key` = '([^']*)'/", $query, $m)) {
+            $key = $m[1] . '|' . $m[2] . '|' . $m[3];
+            return $this->rate_counts[$key] ?? 0;
+        }
+        return 0;
+    }
 
     /** @var array<int, array{0: string, 1: array<string, mixed>}> */
     public array $inserts = [];
