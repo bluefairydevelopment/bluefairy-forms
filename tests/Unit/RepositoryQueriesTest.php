@@ -298,7 +298,25 @@ final class RepositoryQueriesTest extends TestCase
 
         $this->assertSame(4, $repo->count(6));
         $this->assertSame(10, $repo->count());
-        $this->assertSame(['SELECT COUNT(*) FROM `wp_bffrm_submissions` WHERE form_id = 6', 'SELECT COUNT(*) FROM `wp_bffrm_submissions`'], $this->db->queries);
+        $this->assertSame(['SELECT COUNT(*) FROM `wp_bffrm_submissions` WHERE `form_id` = 6', 'SELECT COUNT(*) FROM `wp_bffrm_submissions` '], $this->db->queries);
+    }
+
+    /**
+     * WPMAP-460: with a cap, the scan itself is bounded (a LIMIT inside
+     * the subquery, not just the answer folded down afterwards) — a form
+     * with hundreds of thousands of rows must not cost a full table scan
+     * just to report a page count.
+     */
+    public function test_count_with_a_cap_bounds_the_scan_itself(): void
+    {
+        $this->db->var = '10000';
+        $repo          = new SubmissionRepository();
+
+        $this->assertSame(10000, $repo->count(6, 10000));
+        $this->assertSame(
+            ['SELECT COUNT(*) FROM ( SELECT 1 FROM `wp_bffrm_submissions` WHERE `form_id` = 6 LIMIT 10000 ) t'],
+            $this->db->queries
+        );
     }
 
     public function test_update_status_sanitises_the_status_and_reports_failure(): void

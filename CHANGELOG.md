@@ -53,6 +53,15 @@
   loops batches within one run, up to a 20-second/100-batch budget, and
   books a follow-up run soon (rather than waiting for tomorrow's tick)
   when the budget is hit while rows are still being deleted.
+- **The submissions admin list could filesort its entire row set on every
+  page load, and always ran a full `COUNT(*)` to show the page count
+  (WPMAP-460).** The per-form list's `WHERE form_id = ? ORDER BY
+  submitted_at DESC` didn't filter on `status`, so it couldn't use the
+  existing `(form_id, status, submitted_at)` index to avoid a filesort; a
+  new `(form_id, submitted_at)` index fixes that. `SubmissionRepository::count()`
+  now also takes an optional cap — the admin list passes 10,000, so a form
+  holding hundreds of thousands of rows no longer re-scans all of them just
+  to report how many pages exist.
 - **Saving a form under Tools > BlueFairy Forms could report success when
   nothing was saved (WPMAP-492).** A duplicate slug makes `insert()` write
   nothing and return `0`; a write failure makes `update()` return `false`.

@@ -140,7 +140,7 @@ final class ListTablesTest extends TestCase
         $this->assertSame([$table->get_columns(), [], self::sortable($table)], $table->_column_headers);
         $this->assertStringEndsWith('LIMIT 50 OFFSET ' . (($page - 1) * 50), $this->db->queries[0]);
         $this->assertSame($form_id > 0, str_contains($this->db->queries[0], 'WHERE s.form_id = ' . $form_id), 'rows of the table\'s form');
-        $this->assertSame($form_id > 0, str_contains($this->db->queries[1], 'WHERE form_id = ' . $form_id), 'and its count');
+        $this->assertSame($form_id > 0, str_contains($this->db->queries[1], 'WHERE `form_id` = ' . $form_id), 'and its count');
     }
 
     public function test_the_submissions_table_cells(): void
