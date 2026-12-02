@@ -59,6 +59,13 @@
   deleted or the submission erased before the event runs, nothing is sent.
   The email now leaves on the next WP-Cron run (the next page load, or the
   system cron on a site with `DISABLE_WP_CRON`) rather than during the submit.
+- **A crafted POST could raise an "Array to string conversion" warning and store "Array" (WPMAP-483).**
+  A normal browser never posts an array for a text field, but a hand-made
+  request can (`field[]=x`). `SubmissionHandler` and `Validator` cast every
+  posted value to a string, which raised a PHP warning and turned the array into
+  the literal text `Array`, accepted as a real answer (a required field passed
+  validation with it). A non-scalar value is now treated as not posted, for the
+  form fields, the `email` address and the nonce, as Forms Pro already does.
 - **Uninstall left the legacy `bffrm_tok_*` transient rows behind (WPMAP-479).**
   Before this release the token endpoint's rate limit wrote one transient per
   client per minute (WPMAP-453 moved it to the object cache). Those names are

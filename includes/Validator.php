@@ -37,7 +37,8 @@ class Validator {
 			$required = (bool) ( $field['required'] ?? false );
 			// WordPress slashes $_POST (wp_magic_quotes()): compare the answer
 			// itself, as SubmissionHandler stores it, not "Don\'t know".
-			$value = isset( $post_data[ $id ] ) ? trim( (string) wp_unslash( (string) $post_data[ $id ] ) ) : '';
+			// WPMAP-483: a non-scalar (field[]=x) counts as not posted, never "Array".
+			$value = isset( $post_data[ $id ] ) && is_scalar( $post_data[ $id ] ) ? trim( (string) wp_unslash( (string) $post_data[ $id ] ) ) : '';
 
 			// File fields: POST value is always empty; check $_FILES instead.
 			if ( 'file' === $type ) {
