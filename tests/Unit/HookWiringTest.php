@@ -30,6 +30,7 @@ final class HookWiringTest extends TestCase
         $GLOBALS['bffrm_test_routes']  = [];
         $GLOBALS['bffrm_test_options'] = [];
         $GLOBALS['bffrm_test_nocache'] = 0;
+        $GLOBALS['bffrm_test_cache']   = []; // WPMAP-453: FormRepository::find() is now cached across requests.
         unset($GLOBALS['bffrm_test_singular'], $GLOBALS['bffrm_test_queried']);
     }
 

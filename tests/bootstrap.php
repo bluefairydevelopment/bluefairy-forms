@@ -133,6 +133,35 @@ if (! function_exists('sanitize_text_field')) {
 if (! function_exists('absint')) {
     function absint(mixed $maybeint): int { return abs((int) $maybeint); }
 }
+
+// WPMAP-453: a plain array, not persisted between requests, matching the
+// behaviour of WordPress's own default (non-persistent) object cache when no
+// caching plugin provides one — the case this stub exists to model. Each
+// test that exercises a cached lookup resets $GLOBALS['bffrm_test_cache']
+// itself, the same convention already used for bffrm_test_options etc.
+if (! function_exists('wp_cache_get')) {
+    function wp_cache_get(string $key, string $group = ''): mixed
+    {
+        // Not `?? false`: a cached null (a "no such row" answer) must read
+        // back as null, not fall through to the "not cached at all" value.
+        $bucket = $GLOBALS['bffrm_test_cache'][$group] ?? [];
+        return array_key_exists($key, $bucket) ? $bucket[$key] : false;
+    }
+}
+if (! function_exists('wp_cache_set')) {
+    function wp_cache_set(string $key, mixed $data, string $group = '', int $expire = 0): bool
+    {
+        $GLOBALS['bffrm_test_cache'][$group][$key] = $data;
+        return true;
+    }
+}
+if (! function_exists('wp_cache_delete')) {
+    function wp_cache_delete(string $key, string $group = ''): bool
+    {
+        unset($GLOBALS['bffrm_test_cache'][$group][$key]);
+        return true;
+    }
+}
 require_once __DIR__ . '/payload-stubs.php';
 require_once __DIR__ . '/handler-stubs.php';
 require_once __DIR__ . '/probe-stubs.php';

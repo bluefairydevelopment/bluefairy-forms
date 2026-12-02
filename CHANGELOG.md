@@ -2,6 +2,19 @@
 
 ## [1.2.0] — 2026-11-28
 
+### Changed
+- **The token endpoint's rate limit no longer writes a transient (WPMAP-453).**
+  `bffrm/v1/tokens/{id}` runs on every anonymous page view that shows a form,
+  and a transient is a `wp_options` write on any site without a persistent
+  object cache — most shared hosting. It is now counted through the object
+  cache instead; without a persistent cache behind it, the endpoint is
+  simply not rate-limited, rather than costing every page view a database
+  write to stay limited. `FormRepository::find()` is also now cached (a
+  cache miss too), sparing the endpoint's own lookup a repeat query on a
+  busy page, and `form-tokens.js` skips its fetch entirely for a page whose
+  server-rendered timestamp shows it was not actually served from a stale
+  cached copy.
+
 ### Added
 - **`bffrm_field_active`** filter (`true`, `$field`, `$post`, `$config`), read
   through `Validator::field_active()`. Only an explicit `false` switches a

@@ -25,8 +25,9 @@ final class ListTablesTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->db        = new \BFFRM_Coverage_Wpdb();
-        $GLOBALS['wpdb'] = $this->db;
+        $this->db                    = new \BFFRM_Coverage_Wpdb();
+        $GLOBALS['wpdb']             = $this->db;
+        $GLOBALS['bffrm_test_cache'] = []; // WPMAP-453: FormRepository::find() is now cached across requests.
         unset($GLOBALS['bffrm_test_pagenum']);
     }
 

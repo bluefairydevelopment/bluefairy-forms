@@ -26,6 +26,7 @@ final class RepositoryQueriesTest extends TestCase
     {
         $this->db                      = new \BFFRM_Coverage_Wpdb();
         $GLOBALS['wpdb']               = $this->db;
+        $GLOBALS['bffrm_test_cache']   = []; // WPMAP-453: FormRepository::find() is now cached across requests.
         $GLOBALS['bffrm_test_options'] = [];
         $GLOBALS['bffrm_test_actions'] = [];
         unset($GLOBALS['bffrm_test_rand']);
@@ -49,6 +50,74 @@ final class RepositoryQueriesTest extends TestCase
 
         $this->db->row = null;
         $this->assertNull((new FormRepository())->find_by_slug('gone'));
+    }
+
+    /**
+     * WPMAP-453: a second find() for the same ID, in what the object cache
+     * represents as the same request or a later one within its TTL, does
+     * not repeat the query — the gap TokenEndpoint hits on every anonymous
+     * page view that shows a form, looking up the very form the page's own
+     * render already looked up (on an separate request it cannot share
+     * anything else with).
+     */
+    public function test_find_is_cached_so_a_repeat_lookup_does_not_query_again(): void
+    {
+        $this->db->row = ['id' => '6', 'slug' => 'contact'];
+        $repo          = new FormRepository();
+
+        $this->assertSame(['id' => '6', 'slug' => 'contact'], $repo->find(6));
+        $this->assertCount(1, $this->db->queries, 'control: the first call does query');
+
+        $this->db->row = ['id' => '6', 'slug' => 'changed-since'];
+        $this->assertSame(['id' => '6', 'slug' => 'contact'], $repo->find(6), 'the cached answer, not a fresh query');
+        $this->assertCount(1, $this->db->queries, 'still one query');
+    }
+
+    /**
+     * A form ID with no active row is cached too — TokenEndpoint gets this
+     * answer for a deleted or never-existing form just as often as a real
+     * one, and it costs the same query to produce.
+     */
+    public function test_a_miss_is_cached_too(): void
+    {
+        $this->db->row = null;
+        $repo          = new FormRepository();
+
+        $this->assertNull($repo->find(404));
+        $this->assertCount(1, $this->db->queries);
+
+        $this->db->row = ['id' => '404', 'slug' => 'now-exists'];
+        $this->assertNull($repo->find(404), 'still the cached miss');
+        $this->assertCount(1, $this->db->queries);
+    }
+
+    /**
+     * update() and delete() both invalidate the cached row they just wrote,
+     * so the next find() for that ID queries again rather than handing back
+     * what is now a stale answer.
+     */
+    public function test_update_invalidates_the_cached_row(): void
+    {
+        $this->db->row = ['id' => '6', 'title' => 'Old'];
+        $repo          = new FormRepository();
+        $repo->find(6);
+
+        $repo->update(6, ['title' => 'New']);
+        $this->db->row = ['id' => '6', 'title' => 'New'];
+        $this->assertSame(['id' => '6', 'title' => 'New'], $repo->find(6));
+        $this->assertCount(2, $this->db->queries, 'the row was re-queried, not served stale from the cache');
+    }
+
+    public function test_delete_invalidates_the_cached_row(): void
+    {
+        $this->db->row = ['id' => '6', 'title' => 'Still here'];
+        $repo          = new FormRepository();
+        $repo->find(6);
+
+        $repo->delete(6);
+        $this->db->row = null; // delete() is a soft delete: find() no longer sees it as active.
+        $this->assertNull($repo->find(6));
+        $this->assertCount(2, $this->db->queries, 'the row was re-queried, not served stale from the cache');
     }
 
     /**

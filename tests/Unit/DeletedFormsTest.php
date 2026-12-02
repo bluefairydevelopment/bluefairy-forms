@@ -19,8 +19,9 @@ final class DeletedFormsTest extends TestCase {
 	private \BFFRM_Coverage_Wpdb $db;
 
 	protected function setUp(): void {
-		$this->db        = new \BFFRM_Coverage_Wpdb();
-		$GLOBALS['wpdb'] = $this->db;
+		$this->db                    = new \BFFRM_Coverage_Wpdb();
+		$GLOBALS['wpdb']             = $this->db;
+		$GLOBALS['bffrm_test_cache'] = []; // WPMAP-453: FormRepository::find() is now cached across requests.
 	}
 
 	public function test_the_list_leaves_deleted_forms_out(): void {

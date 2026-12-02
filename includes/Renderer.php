@@ -130,6 +130,8 @@ class Renderer {
 				novalidate
 				data-bffrm-id="<?php echo esc_attr( (string) $form_id ); ?>"
 				data-bffrm-tokens="<?php echo esc_url( TokenEndpoint::url( $form_id ) ); ?>"
+				<?php /* WPMAP-453: when this HTML was generated, so form-tokens.js can skip the token-refresh fetch for a page it can tell was not actually served stale. */ ?>
+				data-bffrm-rendered="<?php echo esc_attr( (string) time() ); ?>"
 				<?php
 				if ( $has_file_field ) :
 					?>
