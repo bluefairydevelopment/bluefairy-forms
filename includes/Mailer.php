@@ -47,6 +47,8 @@ class Mailer {
 	 * the time cron runs, so everything is rebuilt from the database. The
 	 * payload goes through PayloadValue::for_display(), the one way to read a
 	 * stored submission that is still right when Forms Pro has encrypted it.
+	 * It reaches an add-on through the bffrm_notification_recipients filter's
+	 * fourth argument (WPMAP-482), not a global.
 	 *
 	 * @param int $form_id       The form's ID.
 	 * @param int $submission_id The stored submission's ID.
@@ -63,14 +65,7 @@ class Mailer {
 
 		$payload = PayloadValue::for_display( $submission );
 
-		// Kept for an add-on written against the old contract, which read the
-		// payload from this global inside bffrm_notification_recipients.
-		$GLOBALS['bffrmp_current_payload'] = $payload;
-		try {
-			$this->notify_admin( $form, $payload, $submission_id );
-		} finally {
-			unset( $GLOBALS['bffrmp_current_payload'] );
-		}
+		$this->notify_admin( $form, $payload, $submission_id );
 	}
 
 	/**
@@ -83,7 +78,7 @@ class Mailer {
 	public function notify_admin( array $form, array $payload, int $submission_id ): void {
 		$to = (string) $this->settings->get( 'notification_email', get_option( 'admin_email' ) );
 
-		$recipients = apply_filters( 'bffrm_notification_recipients', [ $to ], (int) ( $form['id'] ?? 0 ), $form );
+		$recipients = apply_filters( 'bffrm_notification_recipients', [ $to ], (int) ( $form['id'] ?? 0 ), $form, $payload );
 		$to         = implode( ', ', array_filter( array_map( 'sanitize_email', (array) $recipients ) ) );
 
 		if ( empty( $to ) ) {
