@@ -45,6 +45,18 @@
   starter config.
 
 ### Fixed
+- **Two hot-path lookups pulled a form's config_json when nothing read it
+  (WPMAP-462).** `TokenEndpoint` called `FormRepository::find()` only to
+  check a form still exists, on every anonymous request it serves; it now
+  calls the new `FormRepository::exists()`, cached separately so a hit here
+  can never hand a `find()` caller a row missing the columns it expects.
+  `find_by_slug()`'s one caller, `resolve_id()`, only ever read `$form['id']`,
+  so it now selects just that column. `FormRepository::find()` itself and
+  `SubmissionRepository::find()` keep `SELECT *`: every current caller of
+  each (rendering a form, e-mailing or displaying a submission) genuinely
+  reads the rest of the row, so narrowing them would save nothing and only
+  add risk — the same "only once every caller is checked" rule `recent()`
+  already documents for the submissions list.
 - **The token endpoint's rate limit did not survive between requests without a
   persistent object cache (WPMAP-497).** WPMAP-453 (above) counted
   `bffrm/v1/tokens/{id}` hits through `wp_cache_*` instead of a transient.

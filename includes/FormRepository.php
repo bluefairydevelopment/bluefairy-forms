@@ -85,6 +85,10 @@ class FormRepository {
 	/**
 	 * Find a form by its slug.
 	 *
+	 * Selects only `id` (WPMAP-462): its one caller, resolve_id(), reads
+	 * nothing else from the row. Narrowing is safe only once every caller is
+	 * checked, as recent() already notes for the submissions list.
+	 *
 	 * @param string $slug Form slug.
 	 * @return array<string, mixed>|null
 	 */
@@ -93,13 +97,46 @@ class FormRepository {
 
 		$row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
-				"SELECT * FROM `{$this->table}` WHERE `slug` = %s AND `status` = 'active' LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT `id` FROM `{$this->table}` WHERE `slug` = %s AND `status` = 'active' LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$slug
 			),
 			ARRAY_A
 		);
 
 		return is_array( $row ) ? $row : null;
+	}
+
+	/**
+	 * Whether an active form with this ID exists, without the cost of its
+	 * config_json (WPMAP-462): TokenEndpoint calls this on every anonymous
+	 * request it serves and never reads the form itself. Cached separately
+	 * from find() so a cache hit here can never hand a caller of find() a
+	 * row missing the columns it expects.
+	 *
+	 * @param int $id Form ID.
+	 */
+	public function exists( int $id ): bool {
+		global $wpdb;
+
+		// Cache the id (or null), the same way find() caches the row or
+		// null: a cached plain false would be indistinguishable from
+		// wp_cache_get()'s own "not cached at all" return value.
+		$cache_key = 'form_exists_' . $id;
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
+		if ( false !== $cached ) {
+			return null !== $cached;
+		}
+
+		$found_id = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				"SELECT `id` FROM `{$this->table}` WHERE `id` = %d AND `status` = 'active' LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$id
+			)
+		);
+
+		wp_cache_set( $cache_key, $found_id, self::CACHE_GROUP, self::CACHE_TTL );
+
+		return null !== $found_id;
 	}
 
 	/**
