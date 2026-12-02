@@ -45,6 +45,18 @@
   starter config.
 
 ### Fixed
+- **The token endpoint's rate limit did not survive between requests without a
+  persistent object cache (WPMAP-497).** WPMAP-453 (above) counted
+  `bffrm/v1/tokens/{id}` hits through `wp_cache_*` instead of a transient.
+  WordPress's own default object cache is in-memory and per-request, so on
+  any site without Redis or Memcached the count reset on every request and
+  the documented 30-a-minute limit never fired. It is now counted through
+  the same DB-backed `RateLimiter` `SubmissionHandler` already uses for
+  submissions (the `bffrm_rate_limits` table), with form ID 0 as a sentinel
+  for "any form" rather than one in particular. `form-tokens.js`'s
+  freshness check (also WPMAP-453) means this endpoint is now hit only on a
+  genuinely stale cached page, not on every anonymous view, so the write
+  this brings back is far rarer than the one WPMAP-453 originally removed.
 - **The admin notification email no longer slows the visitor's form submit
   (WPMAP-496).** `Mailer::notify_admin()` called `wp_mail()` inside the
   `admin-post.php` request that handles the submit, so a slow or unreachable
