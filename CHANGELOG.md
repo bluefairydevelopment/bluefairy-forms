@@ -201,8 +201,7 @@
   Deleting now also runs on `admin_init`, before any output, so the
   redirect happens before anything could have been sent; the existing
   call stays in place too, as a harmless no-op for every other request.
-  (Saving a form still redirects from inside the page callback — not
-  changed in this release; tracked separately.)
+  (Saving a form was moved onto `admin_init` as well, in WPMAP-492 below.)
 - **The admin notification email HTML-escaped plain text and dropped
   line breaks (WPMAP-475).** The form title and site name were run
   through `esc_html()` before going into a plain-text mail, so "A & B"

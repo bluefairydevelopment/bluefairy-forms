@@ -25,7 +25,7 @@ BlueFairy Forms is a lightweight, privacy-first WordPress forms plugin with no u
 * **GDPR-safe IP storage** — IP addresses are HMAC-hashed before storage. Supports WP privacy export and erasure by email.
 * **Spam protection** — built-in honeypot + timetrap. Integrates automatically with the free BlueFairy Anti-Spam plugin for Stop Forum Spam lookup and enhanced coverage.
 * **Rate limiting** — atomic DB-backed rate limiter (no transient race conditions). Default: 5 submissions/minute per IP per form. The IP is the address that connected; behind Cloudflare the visitor's address is recognised automatically, and any other proxy is configured under Trusted Proxies.
-* **Email notifications** — synchronous wp_mail() notification to admin on each new submission, with Reply-To set to the visitor so you can answer straight from your inbox.
+* **Email notifications** — a notification to admin on each new submission, sent in the background through WP-Cron so visitors never wait for your mail server, with Reply-To set to the visitor so you can answer straight from your inbox.
 * **Admin submissions list** — 50 per page, filter by form, with a detail view per submission.
 * **Audit log** — every form creation, update, and deletion is logged to a dedicated table.
 * **WP-CLI** — `wp bluefairy-forms list-forms` and `wp bluefairy-forms doctor`.
@@ -63,7 +63,7 @@ IP addresses are HMAC-hashed before storage using a site-specific key — raw IP
 
 = What is the shortcode? =
 
-`[bluefairy_form id="1"]` — replace `1` with your form's numeric ID.
+`[bluefairy_form id="1"]` — replace `1` with your form's numeric ID. Or use the form's slug, `[bluefairy_form slug="contact"]`, which survives moving content between sites.
 
 = Does it work with Multisite? =
 
@@ -92,14 +92,28 @@ The address that connected to your server. Forwarding headers are written by who
 == Changelog ==
 
 = 1.2.0 =
+* Improved: the admin notification e-mail is no longer sent while the visitor waits. A slow or unreachable mail server used to hold up every form submission until it answered. The submission is now saved and the visitor sent on at once, and the notification leaves a moment later through WP-Cron (on the next page load, or on the next system cron run if your site has `DISABLE_WP_CRON`). The e-mail itself is unchanged. If the form is deleted or the submission erased before it is sent, no e-mail goes out.
 * New: hooks that let an add-on show or hide a form's fields depending on the visitor's other answers (used by BlueFairy Forms Pro 1.3.0 for conditional fields). A field an add-on hides is not required, and nothing sent for it is stored, e-mailed or passed on. Without such an add-on every field works exactly as before.
 * New: the form schema (`schema/form.v1.json`) describes the `show_if` field rule.
+* New: `bffrm_loaded` action, fired once the plugin has finished loading (it passes the plugin version), so an add-on can wait for it instead of guessing.
+* New: the shortcode and the block can name a form by its slug, `[bluefairy_form slug="contact"]`, which stays correct when content moves between sites or is restored from a backup (a numeric ID can differ from one site to the next). If both are given the slug is used; `id` still works on its own.
 * Improved: when a form cannot be saved (invalid JSON, or a rule an add-on refuses), the editor keeps what you typed and lists the reasons, instead of going back to the saved version.
+* Fix: saving a form could say "Form created." or "Form updated." when nothing had been saved (for example when the slug is already used by another form). It now says the form could not be saved and keeps what you typed. Saving and deleting a form also no longer fail with a "headers already sent" error on hosts that print output early.
+* Fix: the admin notification e-mail showed "A &amp; B" for a form or site named "A & B", and squashed a multi-line answer onto one line. Names now appear as typed and line breaks in answers are kept.
 * Fix: an answer containing an apostrophe or a backslash (for example the option "Don't know") was refused as invalid.
 * Fix: a deleted form no longer stays in the forms list.
 * Fix: a validation error names the field by its label, not its id.
 * Fix: screen readers now hear a radio group's question with each option, and a checkbox's label once instead of twice.
 * Fix: saving a form without a title says "Enter a title." instead of "Invalid JSON in config.", and keeps what you typed.
+* Fix: a default Contact form you had deleted came back the next time the plugin updated. It is now created only the first time the plugin is activated.
+* Fix: in the block editor, the block's Align and Spacing settings had no effect on the preview, and the block's script did not declare what it needs to load.
+* Fix: on multisite, a newly created site hashed visitors' addresses without its secret key until an administrator first opened that site's dashboard, which weakened the rate limit and duplicate-submission checks for that period. The key is now created the first time it is needed.
+* Fix: deleting the plugin with Remove Data on Uninstall ticked now also removes leftover rate-limit rows (`bffrm_tok_*`) that earlier versions left in the options table.
+* Performance: a visitor loading a page with a form no longer causes a database write on a site without a persistent object cache (most shared hosting). The token rate limit is counted in the object cache instead of a transient, so on a site without a persistent object cache that endpoint is simply not rate-limited. Form pages that were just served also skip the extra request that refreshes their security tokens.
+* Performance: the Submissions screen no longer sorts a form's whole submission list on every load, stops counting past 10,000 rows to work out the page count, and keeps the Refused submissions list for 60 seconds instead of re-reading the audit log each time; two new database indexes (added when the plugin updates) make these queries cheap.
+* Performance: a spam flood no longer fills the audit log with one row per blocked post. Rate-limit, spam and expired-page refusals are recorded at most 20 times per address and form every 10 minutes (the visitor is still refused every time). This needs a persistent object cache; without one every refusal is recorded as before.
+* Performance: audit-log pruning now catches up on a large backlog in one run (and schedules another soon if it runs out of time) instead of removing 1,000 rows a day, so the retention period is actually enforced after a flood.
+* Performance: a form's record is cached for five minutes, so a busy page does not look it up again on every view.
 
 = 1.1.10 =
 * Fix: with BlueFairy Forms Pro 1.0.6 or earlier active, the Trusted Proxies setting (new in 1.1.9) was not saved: that version of Pro kept the old stored value. It saves now, whichever Forms Pro is active.
