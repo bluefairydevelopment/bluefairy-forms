@@ -24,6 +24,8 @@ class FormsListPage {
 	 * share one FormsListPage instance per request (wired in AdminMenu), so
 	 * this flag and save_failure below carry state from the admin_init call
 	 * to the page callback's render().
+	 *
+	 * @var bool
 	 */
 	private bool $save_attempted = false;
 
@@ -34,7 +36,7 @@ class FormsListPage {
 	 * save now runs first, see maybe_handle_save_early()) is too early to
 	 * print anything into the page.
 	 *
-	 * title is null only for an edit refused for an empty title, where the
+	 * Title is null only for an edit refused for an empty title, where the
 	 * editor keeps showing the stored title rather than the empty typing
 	 * (matching the pre-WPMAP-492 behaviour).
 	 *
@@ -188,6 +190,10 @@ class FormsListPage {
 
 	/**
 	 * Create a new form, or record why it was refused.
+	 *
+	 * @param string $title  Posted title.
+	 * @param string $slug   Posted slug.
+	 * @param string $config Posted config_json.
 	 */
 	private function save_new_form( string $title, string $slug, string $config ): void {
 		if ( ! $title || ! $slug ) {
@@ -256,6 +262,10 @@ class FormsListPage {
 
 	/**
 	 * Update an existing form, or record why it was refused.
+	 *
+	 * @param int    $form_id Form being edited.
+	 * @param string $title   Posted title.
+	 * @param string $config  Posted config_json.
 	 */
 	private function save_edit_form( int $form_id, string $title, string $config ): void {
 		if ( ! $title ) {
@@ -348,6 +358,7 @@ class FormsListPage {
 	 * item per reason — the same two shapes the old inline code printed.
 	 *
 	 * @param string[] $messages Reasons the save was refused; already deduped.
+	 * @param bool     $use_list Whether to render as a list (config_errors()) or a single line.
 	 */
 	private function render_save_error( array $messages, bool $use_list ): void {
 		if ( [] === $messages ) {
@@ -473,7 +484,7 @@ class FormsListPage {
 	 * no-op double-check, not a behaviour change, for every other case.
 	 */
 	public function maybe_handle_delete_early(): void {
-		if ( ( $_GET['page'] ?? '' ) !== 'bffrm-forms' ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- which screen this is, not a state change; the nonce is verified inside handle_delete().
+		if ( ( $_GET['page'] ?? '' ) !== 'bffrm-forms' ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- which screen this is, not a state change; a strict string compare against a literal containing no slash-affected characters, never output, queried or used as a path; the nonce is verified inside handle_delete().
 			return;
 		}
 
@@ -493,7 +504,7 @@ class FormsListPage {
 	 * handled it.
 	 */
 	public function maybe_handle_save_early(): void {
-		if ( ( $_GET['page'] ?? '' ) !== 'bffrm-forms' ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- which screen this is, not a state change; the nonce is verified inside try_save_form().
+		if ( ( $_GET['page'] ?? '' ) !== 'bffrm-forms' ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- which screen this is, not a state change; a strict string compare against a literal containing no slash-affected characters, never output, queried or used as a path; the nonce is verified inside try_save_form().
 			return;
 		}
 

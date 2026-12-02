@@ -210,6 +210,8 @@ final class ClientIp {
 	 * first (WPMAP-473) so inet_pton() is only ever called on input it
 	 * accepts, and never needs an error-suppressing `@`, which WordPress.org
 	 * review flags on sight regardless of how safe the call actually is.
+	 *
+	 * @param string $address Candidate IP address.
 	 */
 	private static function pton( string $address ): ?string {
 		if ( false === filter_var( $address, FILTER_VALIDATE_IP ) ) {

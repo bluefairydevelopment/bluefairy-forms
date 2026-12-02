@@ -99,7 +99,13 @@ final class Plugin {
 		add_shortcode(
 			'bluefairy_form',
 			function ( array|string $atts ): string {
-				$atts    = shortcode_atts( [ 'id' => 0, 'slug' => '' ], is_array( $atts ) ? $atts : [] );
+				$atts    = shortcode_atts(
+					[
+						'id'   => 0,
+						'slug' => '',
+					],
+					is_array( $atts ) ? $atts : []
+				);
 				$form_id = FormRepository::resolve_id( (int) $atts['id'], sanitize_key( (string) $atts['slug'] ) );
 
 				if ( $form_id < 1 ) {
