@@ -110,4 +110,67 @@ final class RejectionLogTest extends TestCase
         $this->assertSame('', (new SpamChecker(new Settings()))->reason(['bffrm_tk_bffrm_4' => self::token(60)], 'bffrm_4', '192.0.2.1', ''));
         $this->assertSame(['bffrm_tk_bffrm_4'], array_keys((new SpamChecker(new Settings()))->fresh_fields('bffrm_4')));
     }
+
+    /** WPMAP-465: audit rows written by n rejections via reject(), for one code. */
+    private static function rejections(string $code, int $n, string $ip_hash, int $form_id = 4): int
+    {
+        $GLOBALS['wpdb'] = new \BFFRM_Test_Wpdb();
+        $handler = new class(new Settings()) extends SubmissionHandler {
+            public function go(string $code, string $ip_hash, int $form_id): void
+            {
+                $this->reject($code, 'r', $form_id, 'https://example.test/', [], $ip_hash);
+            }
+        };
+        for ($i = 0; $i < $n; $i++) {
+            try {
+                $handler->go($code, $ip_hash, $form_id);
+                self::fail('reject() did not redirect');
+            } catch (\BFFRM_Test_Redirect $r) {
+                self::assertStringContainsString('bffrm_error=' . $code, $r->getMessage(), 'always rejected, capped or not');
+            }
+        }
+        return count(array_filter($GLOBALS['wpdb']->inserts, static fn ($i) => str_ends_with($i[0], 'bffrm_audit_log')));
+    }
+
+    public function test_flood_shaped_rejections_stop_being_audited_after_the_cap(): void
+    {
+        $GLOBALS['bffrm_test_cache'] = [];
+        foreach (['rate_limit', 'spam', 'expired'] as $code) {
+            $GLOBALS['bffrm_test_cache'] = [];
+            $this->assertSame(20, self::rejections($code, 20, 'iphash-a'), $code . ': first 20 audited');
+            $this->assertSame(0, self::rejections($code, 1, 'iphash-a'), $code . ': 21st not audited');
+            $this->assertSame(0, self::rejections($code, 5, 'iphash-a'), $code . ': later ones not audited');
+        }
+    }
+
+    public function test_the_cap_is_shared_by_the_three_codes_and_scoped_to_the_ip_and_form(): void
+    {
+        $GLOBALS['bffrm_test_cache'] = [];
+        self::rejections('rate_limit', 10, 'iphash-a');
+        self::rejections('spam', 10, 'iphash-a');
+        $this->assertSame(0, self::rejections('expired', 1, 'iphash-a'), 'combined 20 reached');
+        $this->assertSame(1, self::rejections('spam', 1, 'iphash-b'), 'other ip unaffected');
+        $this->assertSame(1, self::rejections('spam', 1, 'iphash-a', 9), 'other form unaffected');
+    }
+
+    public function test_codes_outside_the_flood_set_are_never_capped(): void
+    {
+        $GLOBALS['bffrm_test_cache'] = [];
+        self::rejections('spam', 25, 'iphash-a');
+        foreach (['validation', 'consent', 'nonce_fail', 'config', 'addon_x'] as $code) {
+            $this->assertSame(30, self::rejections($code, 30, 'iphash-a'), $code . ' still audited every time');
+        }
+    }
+
+    public function test_handle_threads_the_ip_hash_so_a_real_flood_is_capped(): void
+    {
+        $GLOBALS['bffrm_test_cache'] = [];
+        $audited = 0;
+        for ($i = 0; $i < 25; $i++) {
+            $GLOBALS['wpdb'] = new \BFFRM_Test_Wpdb(); // submit() reports the stub's cumulative inserts
+            [, $logged] = self::submit([]);
+            $audited += count($logged);
+        }
+        $this->assertSame(20, $audited, '25 flood-shaped posts from one address, 20 audited');
+    }
 }
