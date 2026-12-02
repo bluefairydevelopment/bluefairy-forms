@@ -230,9 +230,19 @@ final class PluginBootTest extends TestCase
     {
         Plugin::instance()->boot();
 
+        // WPMAP-457: prune() now loops batches until one deletes nothing;
+        // answer 1 once, then 0, so the loop ends after a single batch.
+        $calls                        = 0;
+        $GLOBALS['wpdb']->query_result = static function () use (&$calls) {
+            return 0 === $calls++ ? 1 : 0;
+        };
+
         (self::hooked('bffrm_prune_audit_log'))();
 
-        $this->assertSame(['DELETE FROM `wp_bffrm_audit_log` WHERE `created_at` < DATE_SUB(NOW(), INTERVAL 90 DAY) LIMIT 1000'], $GLOBALS['wpdb']->queries);
+        $this->assertSame([
+            'DELETE FROM `wp_bffrm_audit_log` WHERE `created_at` < DATE_SUB(NOW(), INTERVAL 90 DAY) LIMIT 1000',
+            'DELETE FROM `wp_bffrm_audit_log` WHERE `created_at` < DATE_SUB(NOW(), INTERVAL 90 DAY) LIMIT 1000',
+        ], $GLOBALS['wpdb']->queries);
     }
 
     public function test_the_nonce_endpoint_refuses_a_user_without_manage_options(): void

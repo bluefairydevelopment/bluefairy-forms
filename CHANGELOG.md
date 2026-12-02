@@ -45,6 +45,14 @@
   starter config.
 
 ### Fixed
+- **The audit-log prune never drained a backlog past 1,000 rows a day
+  (WPMAP-457).** Every rejected submission inserts an audit row, so a bot
+  flood can put a form well past that volume in a day; the daily cron
+  event only ran one `LIMIT 1000` `DELETE`, so retention was not actually
+  enforced once a form's audit rows grew faster than that. `prune()` now
+  loops batches within one run, up to a 20-second/100-batch budget, and
+  books a follow-up run soon (rather than waiting for tomorrow's tick)
+  when the budget is hit while rows are still being deleted.
 - **Saving a form under Tools > BlueFairy Forms could report success when
   nothing was saved (WPMAP-492).** A duplicate slug makes `insert()` write
   nothing and return `0`; a write failure makes `update()` return `false`.

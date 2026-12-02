@@ -24,11 +24,12 @@ final class RepositoryQueriesTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->db                      = new \BFFRM_Coverage_Wpdb();
-        $GLOBALS['wpdb']               = $this->db;
-        $GLOBALS['bffrm_test_cache']   = []; // WPMAP-453: FormRepository::find() is now cached across requests.
-        $GLOBALS['bffrm_test_options'] = [];
-        $GLOBALS['bffrm_test_actions'] = [];
+        $this->db                                 = new \BFFRM_Coverage_Wpdb();
+        $GLOBALS['wpdb']                          = $this->db;
+        $GLOBALS['bffrm_test_cache']               = []; // WPMAP-453: FormRepository::find() is now cached across requests.
+        $GLOBALS['bffrm_test_options']             = [];
+        $GLOBALS['bffrm_test_actions']             = [];
+        $GLOBALS['bffrm_test_single_scheduled']    = [];
         unset($GLOBALS['bffrm_test_rand']);
     }
 
@@ -337,8 +338,56 @@ final class RepositoryQueriesTest extends TestCase
         $this->assertSame([], $this->db->queries);
 
         $GLOBALS['bffrm_test_options']['bffrm_settings'] = ['audit_retention_days' => 30];
-        $this->db->query_result                          = 6;
+        $calls                                           = 0;
+        // WPMAP-457: prune() now loops batches until one deletes nothing;
+        // answer 6 once, then 0, so the loop ends after a single batch.
+        $this->db->query_result = static function () use (&$calls) {
+            return 0 === $calls++ ? 6 : 0;
+        };
         $this->assertSame(6, (new AuditLogger())->prune(), 'control: a retention window prunes, returning the rows deleted');
-        $this->assertSame(['DELETE FROM `wp_bffrm_audit_log` WHERE `created_at` < DATE_SUB(NOW(), INTERVAL 30 DAY) LIMIT 1000'], $this->db->queries);
+        $this->assertSame([
+            'DELETE FROM `wp_bffrm_audit_log` WHERE `created_at` < DATE_SUB(NOW(), INTERVAL 30 DAY) LIMIT 1000',
+            'DELETE FROM `wp_bffrm_audit_log` WHERE `created_at` < DATE_SUB(NOW(), INTERVAL 30 DAY) LIMIT 1000',
+        ], $this->db->queries, 'a second batch confirms nothing more to delete, then the loop stops');
+        $this->assertSame([], $GLOBALS['bffrm_test_single_scheduled'], 'the backlog drained in this run: nothing to reschedule');
+    }
+
+    /**
+     * WPMAP-457: a backlog bigger than one batch is drained within the
+     * same run (not just one capped DELETE per daily tick), and if the
+     * batch cap is reached while still deleting rows, a follow-up run is
+     * booked soon rather than waiting for tomorrow's tick.
+     */
+    public function test_a_backlog_of_several_batches_drains_in_one_run(): void
+    {
+        $GLOBALS['bffrm_test_options']['bffrm_settings'] = ['audit_retention_days' => 30];
+        $calls                                           = 0;
+        // Three full batches, then nothing: the backlog drains inside
+        // this run without hitting the batch cap, so nothing reschedules.
+        $this->db->query_result = static function () use (&$calls) {
+            return ++$calls <= 3 ? 1000 : 0;
+        };
+
+        $this->assertSame(3000, (new AuditLogger())->prune(), 'the total across every batch this run made');
+        $this->assertCount(4, $this->db->queries, 'three full batches, plus the confirming empty one');
+        $this->assertSame([], $GLOBALS['bffrm_test_single_scheduled'], 'drained within the batch cap: nothing to reschedule');
+    }
+
+    /**
+     * When every batch this run tries still deletes a full 1000 rows (the
+     * batch cap is reached, not a natural "nothing left" stop), a backlog
+     * likely remains — a follow-up run is booked rather than silently
+     * leaving it for tomorrow.
+     */
+    public function test_a_backlog_still_full_at_the_batch_cap_reschedules_a_follow_up_run(): void
+    {
+        $GLOBALS['bffrm_test_options']['bffrm_settings'] = ['audit_retention_days' => 30];
+        $this->db->query_result                          = 1000; // every batch still full
+
+        (new AuditLogger())->prune();
+
+        $this->assertCount(1, $GLOBALS['bffrm_test_single_scheduled'], 'a follow-up run is booked');
+        $this->assertSame('bffrm_prune_audit_log', $GLOBALS['bffrm_test_single_scheduled'][0][1]);
+        $this->assertGreaterThan(time(), $GLOBALS['bffrm_test_single_scheduled'][0][0], 'soon, not on tomorrow\'s daily tick');
     }
 }

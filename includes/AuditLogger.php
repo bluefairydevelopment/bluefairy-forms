@@ -66,17 +66,30 @@ class AuditLogger {
 	}
 
 	/**
+	 * How long one prune() run keeps deleting batches before rescheduling
+	 * the rest, and the hard cap on how many batches it runs regardless (a
+	 * safety net against a clock that cannot be trusted, not the expected
+	 * way the loop ends).
+	 */
+	private const PRUNE_TIME_BUDGET_SECONDS = 20;
+	private const PRUNE_MAX_BATCHES         = 100;
+
+	/**
 	 * Delete audit rows older than the configured retention window.
 	 *
-	 * Runs on the bffrm_prune_audit_log cron event. Batched so a first run
-	 * against a large backlog cannot hold a long lock or exhaust memory; the
-	 * event fires daily, so a backlog drains over successive runs rather than
-	 * in one transaction.
+	 * Runs on the bffrm_prune_audit_log cron event, daily. WPMAP-457: loops
+	 * batches within one run until the time or batch budget above is hit,
+	 * rather than one capped DELETE per tick — every rejected submission
+	 * inserts an audit row, so a bot flood can put a form well past 1,000
+	 * rows a day, past which the backlog never actually drained. When the
+	 * budget is hit with the last batch still deleting rows (so more
+	 * likely remain), a single follow-up run is booked soon rather than
+	 * waiting for tomorrow's tick.
 	 *
 	 * Relies on idx_created_at, added in schema revision 4. Without that index
 	 * this is a full table scan of the very table it exists to keep small.
 	 *
-	 * @return int Rows deleted.
+	 * @return int Rows deleted, across every batch this run made.
 	 */
 	public function prune(): int {
 		global $wpdb;
@@ -88,15 +101,32 @@ class AuditLogger {
 			return 0;   // Retention disabled.
 		}
 
-		return (int) $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->prepare(
-				// NOW(), not UTC_TIMESTAMP(): created_at is filled by the
-				// database's CURRENT_TIMESTAMP, in its session time zone, so
-				// the cutoff must be in that zone too (it was hours out on
-				// a database not set to UTC).
-				"DELETE FROM `{$this->table}` WHERE `created_at` < DATE_SUB(NOW(), INTERVAL %d DAY) LIMIT 1000", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name is $wpdb->prefix plus a constant.
-				$days
-			)
-		);
+		$deadline      = time() + self::PRUNE_TIME_BUDGET_SECONDS;
+		$batches       = 0;
+		$deleted       = 0;
+		$deleted_total = 0;
+
+		do {
+			$deleted = (int) $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->prepare(
+					// NOW(), not UTC_TIMESTAMP(): created_at is filled by the
+					// database's CURRENT_TIMESTAMP, in its session time zone, so
+					// the cutoff must be in that zone too (it was hours out on
+					// a database not set to UTC).
+					"DELETE FROM `{$this->table}` WHERE `created_at` < DATE_SUB(NOW(), INTERVAL %d DAY) LIMIT 1000", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name is $wpdb->prefix plus a constant.
+					$days
+				)
+			);
+			$deleted_total += $deleted;
+			++$batches;
+		} while ( $deleted > 0 && time() < $deadline && $batches < self::PRUNE_MAX_BATCHES );
+
+		if ( $deleted > 0 ) {
+			// The budget was hit while a batch was still deleting rows:
+			// more probably remain.
+			wp_schedule_single_event( time() + 60, 'bffrm_prune_audit_log' );
+		}
+
+		return $deleted_total;
 	}
 }
