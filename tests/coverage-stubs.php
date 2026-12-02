@@ -172,6 +172,13 @@ namespace {
 			return true;
 		}
 	}
+	if ( ! function_exists( 'wp_schedule_single_event' ) ) {
+		/** Records [timestamp, hook, args] in $GLOBALS['bffrm_test_single_scheduled']. */
+		function wp_schedule_single_event( $timestamp, $hook, $args = [] ) {
+			$GLOBALS['bffrm_test_single_scheduled'][] = [ $timestamp, $hook, $args ];
+			return true;
+		}
+	}
 	if ( ! function_exists( 'add_option' ) ) {
 		/** As core: never replaces a stored option. Records [name, value, autoload]. */
 		function add_option( $option, $value = '', $deprecated = '', $autoload = 'yes' ) {
