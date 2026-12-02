@@ -30,6 +30,7 @@ final class FieldActiveSubmissionTest extends TestCase {
 	protected function setUp(): void {
 		$GLOBALS['wpdb']                 = new \BFFRM_Coverage_Wpdb();
 		$GLOBALS['wpdb']->insert_id      = 77;
+		$GLOBALS['bffrm_test_cache']     = []; // WPMAP-453: FormRepository::find() is now cached across requests.
 		$GLOBALS['wpdb']->row            = [
 			'id'          => 9,
 			'title'       => 'Contact',
@@ -206,12 +207,16 @@ final class FieldActiveSubmissionTest extends TestCase {
 		$this->assertStringContainsString( 'bffrm_error=nonce_fail', self::submit( [ 'bffrm_form_id' => '0' ] ) );
 
 		$GLOBALS['wpdb']->row = null;
+		$GLOBALS['bffrm_test_cache'] = []; // WPMAP-453: each submit() below simulates a distinct request.
 		$this->assertStringContainsString( 'bffrm_error=nonce_fail', self::submit( [] ), 'unknown form' );
 		$GLOBALS['wpdb']->row = [ 'id' => 9, 'config_json' => 'not json' ];
+		$GLOBALS['bffrm_test_cache'] = [];
 
 		$this->assertStringContainsString( 'bffrm_error=nonce_fail', self::submit( [ 'bffrm_nonce' => 'wrong' ] ), 'bad nonce' );
 		$this->assertStringContainsString( 'bffrm_error=nonce_fail', self::submit( [] ), 'unreadable config' );
 
+		$GLOBALS['wpdb']->row = [ 'id' => 9, 'config_json' => (string) json_encode( self::CONFIG ) ];
+		$GLOBALS['bffrm_test_cache'] = [];
 		$GLOBALS['wpdb']->var = 99;
 		$this->assertStringContainsString( 'bffrm_error=rate_limit', self::submit( [] ) );
 	}

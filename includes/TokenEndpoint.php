@@ -103,14 +103,24 @@ final class TokenEndpoint {
 	/**
 	 * Count this address's requests in the current minute; true past LIMIT.
 	 *
+	 * WPMAP-453: counted through the object cache, not a transient. A
+	 * transient is a wp_options row on any site without a persistent object
+	 * cache (most shared hosting) — this endpoint runs on every anonymous
+	 * page view that shows a form, so that was up to two extra option writes
+	 * per view, and options.php's own autoloaded-options cache is never
+	 * useful here (the count changes every request by definition). Without
+	 * a persistent object cache the count still resets every request — this
+	 * endpoint is simply not rate-limited there, rather than silently
+	 * costing every page view a database write to stay limited.
+	 *
 	 * @param string $ip  The client address.
 	 * @param string $key The HMAC key ('' hashes with plain SHA-256).
 	 */
 	public static function over_limit( string $ip, string $key ): bool {
 		$hash  = '' !== $key ? hash_hmac( 'sha256', $ip, $key ) : hash( 'sha256', $ip );
 		$name  = 'bffrm_tok_' . substr( $hash, 0, 32 ) . '_' . gmdate( 'YmdHi' );
-		$count = (int) get_transient( $name ) + 1;
-		set_transient( $name, $count, 120 );
+		$count = (int) wp_cache_get( $name, FormRepository::CACHE_GROUP ) + 1;
+		wp_cache_set( $name, $count, FormRepository::CACHE_GROUP, 120 );
 
 		return $count > self::LIMIT;
 	}

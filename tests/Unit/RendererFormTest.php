@@ -24,6 +24,7 @@ final class RendererFormTest extends TestCase {
 		defined( 'BFFRM_URL' ) || define( 'BFFRM_URL', 'https://example.test/wp-content/plugins/bluefairy-forms/' );
 		defined( 'BFFRM_VERSION' ) || define( 'BFFRM_VERSION', '1.2.0' );
 		$GLOBALS['wpdb']                 = new \BFFRM_Coverage_Wpdb();
+		$GLOBALS['bffrm_test_cache']     = []; // WPMAP-453: FormRepository::find() is now cached across requests.
 		$GLOBALS['bffrm_test_options']   = [];
 		$GLOBALS['bffrm_test_filters']   = [];
 		$GLOBALS['bffrm_test_scripts']   = [];
@@ -39,6 +40,11 @@ final class RendererFormTest extends TestCase {
 	 */
 	private static function render( array $config ): string {
 		$GLOBALS['wpdb']->row = [ 'id' => 3, 'config_json' => (string) json_encode( $config ) ];
+		// WPMAP-453: each call simulates a distinct page view (a fresh
+		// request in production), not a second read within the same one —
+		// bust find()'s cache for form 3 so it sees this call's config,
+		// the way a real request, with its own empty object cache, would.
+		wp_cache_delete( 'form_3', \BlueFairy\Forms\FormRepository::CACHE_GROUP );
 		return Renderer::render_form( 3 );
 	}
 
@@ -142,6 +148,11 @@ final class RendererFormTest extends TestCase {
 		$this->assertStringContainsString( 'I agree <strong>to this</strong>', $html );
 		$this->assertStringContainsString( 'Go', $html );
 		$this->assertStringContainsString( 'data-bffrm-tokens="https://example.test/wp-json/bffrm/v1/tokens/3"', $html );
+		// WPMAP-453: form-tokens.js reads this to tell a freshly rendered
+		// page from a stale cached copy, and skip its fetch for the former.
+		$this->assertMatchesRegularExpression( '/data-bffrm-rendered="\d+"/', $html );
+		[ , $rendered ] = [ null, (int) preg_replace( '/.*data-bffrm-rendered="(\d+)".*/s', '$1', $html ) ];
+		$this->assertEqualsWithDelta( time(), $rendered, 5, 'the time this render actually happened, not a stored value' );
 		$this->assertSame( [ [ 'bffrm-form-tokens', 'https://example.test/wp-content/plugins/bluefairy-forms/assets/js/form-tokens.js', [], '1.2.0', [ 'in_footer' => true, 'strategy' => 'defer' ] ] ], $GLOBALS['bffrm_test_scripts'] );
 		$this->assertContains( 'file', Renderer::get_supported_types() );
 	}

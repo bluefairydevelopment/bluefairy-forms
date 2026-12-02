@@ -24,6 +24,7 @@ final class FormsListPageTest extends TestCase {
 	protected function setUp(): void {
 		$GLOBALS['wpdb']                   = new \BFFRM_Coverage_Wpdb();
 		$GLOBALS['wpdb']->insert_id        = 12;
+		$GLOBALS['bffrm_test_cache']       = []; // WPMAP-453: FormRepository::find() is now cached across requests.
 		$GLOBALS['bffrm_test_caps']        = [ 'manage_options' => true ];
 		$GLOBALS['bffrm_test_filters']     = [];
 		$GLOBALS['bffrm_test_options']     = [];

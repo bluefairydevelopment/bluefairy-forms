@@ -15,6 +15,22 @@ namespace BlueFairy\Forms;
 class FormRepository {
 
 	/**
+	 * Object cache group for a form looked up by find(). Also read by
+	 * TokenEndpoint, which looks up the same row on a separate request and
+	 * so cannot share anything beyond this cache (WPMAP-453).
+	 */
+	public const CACHE_GROUP = 'bffrm';
+
+	/**
+	 * How long a form found by find() stays cached: long enough to spare a
+	 * busy page's repeat anonymous requests (WPMAP-453) a query each, short
+	 * enough that a stale read clears up on its own even where update()/
+	 * delete() somehow didn't invalidate it (a direct DB edit, multisite
+	 * object cache quirks).
+	 */
+	private const CACHE_TTL = 300;
+
+	/**
 	 * The forms table, with this site's prefix.
 	 *
 	 * @var string
@@ -32,11 +48,25 @@ class FormRepository {
 	/**
 	 * Find a form by its numeric ID.
 	 *
+	 * Cached (WPMAP-453): TokenEndpoint's form.js asks for a fresh token on
+	 * every anonymous page view a form appears on, which looks this same ID
+	 * up on an entirely separate request from the one that rendered the
+	 * page; without a cache that is a repeat query for every such view. A
+	 * cache miss ("no active form with this ID") is cached too, both
+	 * because that answer is just as expensive to produce and because it
+	 * is the answer TokenEndpoint gets for a form ID that no longer exists.
+	 *
 	 * @param int $id Form ID.
 	 * @return array<string, mixed>|null
 	 */
 	public function find( int $id ): ?array {
 		global $wpdb;
+
+		$cache_key = 'form_' . $id;
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
+		if ( false !== $cached ) {
+			return $cached;
+		}
 
 		$row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
@@ -46,7 +76,10 @@ class FormRepository {
 			ARRAY_A
 		);
 
-		return is_array( $row ) ? $row : null;
+		$form = is_array( $row ) ? $row : null;
+		wp_cache_set( $cache_key, $form, self::CACHE_GROUP, self::CACHE_TTL );
+
+		return $form;
 	}
 
 	/**
@@ -187,6 +220,8 @@ class FormRepository {
 			[ '%d' ]
 		);
 
+		wp_cache_delete( 'form_' . $id, self::CACHE_GROUP );
+
 		return false !== $result;
 	}
 
@@ -205,6 +240,8 @@ class FormRepository {
 			[ '%s' ],
 			[ '%d' ]
 		);
+
+		wp_cache_delete( 'form_' . $id, self::CACHE_GROUP );
 
 		return false !== $result;
 	}

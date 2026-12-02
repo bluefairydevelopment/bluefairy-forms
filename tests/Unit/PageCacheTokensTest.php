@@ -31,6 +31,7 @@ final class PageCacheTokensTest extends TestCase
     protected function setUp(): void
     {
         $GLOBALS['wpdb']                  = new \BFFRM_Test_Wpdb();
+        $GLOBALS['bffrm_test_cache']      = []; // WPMAP-453: FormRepository::find() and the rate limiter are now object-cached.
         $GLOBALS['bffrm_test_options']    = ['bffrm_ip_hmac_key' => self::KEY];
         $GLOBALS['bffrm_test_transients'] = [];
         $GLOBALS['bffrm_test_nocache']    = 0;
@@ -89,6 +90,20 @@ final class PageCacheTokensTest extends TestCase
 
         $_SERVER['REMOTE_ADDR'] = '192.0.2.11';
         $this->assertSame(200, $endpoint->tokens(['form_id' => 4])->get_status(), 'another address has its own count');
+    }
+
+    /**
+     * WPMAP-453: the rate limit is counted through the object cache, not a
+     * transient — a transient is a wp_options write on any site with no
+     * persistent object cache, on an endpoint hit on every anonymous page
+     * view that shows a form.
+     */
+    public function test_the_rate_limit_is_counted_through_the_object_cache_not_a_transient(): void
+    {
+        (new TokenEndpoint(new Settings()))->tokens(['form_id' => 4]);
+
+        $this->assertSame([], $GLOBALS['bffrm_test_transients'], 'no transient was read or written');
+        $this->assertNotSame([], $GLOBALS['bffrm_test_cache'][\BlueFairy\Forms\FormRepository::CACHE_GROUP] ?? [], 'the count went through the object cache instead');
     }
 
     public function test_refusals_read_back_for_the_admin_screen_with_a_label(): void

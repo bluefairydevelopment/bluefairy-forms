@@ -45,6 +45,7 @@ final class PluginBootTest extends TestCase
         defined('BFFRM_FILE') || define('BFFRM_FILE', $root . '/bluefairy-forms.php');
 
         $GLOBALS['wpdb']                  = new \BFFRM_Coverage_Wpdb();
+        $GLOBALS['bffrm_test_cache']      = []; // WPMAP-453: FormRepository::find() is now cached across requests.
         $GLOBALS['bffrm_test_options']    = [];
         $GLOBALS['bffrm_test_added']      = [];
         $GLOBALS['bffrm_test_shortcodes'] = [];
