@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace BlueFairy\Forms\Tests\Unit;
 
+use BlueFairy\Forms\Mailer;
 use BlueFairy\Forms\Settings;
 use BlueFairy\Forms\SubmissionHandler;
 use PHPUnit\Framework\TestCase;
@@ -32,17 +33,32 @@ final class FieldActiveSubmissionTest extends TestCase {
 		$GLOBALS['wpdb']->insert_id      = 77;
 		$GLOBALS['bffrm_test_cache']     = []; // WPMAP-453: FormRepository::find() is now cached across requests.
 		\BlueFairy\Forms\FormConfig::reset(); // WPMAP-464: config_json is decoded once per form id per request.
-		$GLOBALS['wpdb']->row            = [
+		// The form for any form lookup; the stored submission (as the handler
+		// inserted it) for a submissions lookup, which is what the cron-run
+		// notification reads (WPMAP-496).
+		$GLOBALS['bffrm_test_form_row']  = [
 			'id'          => 9,
 			'title'       => 'Contact',
 			'config_json' => (string) json_encode( self::CONFIG ),
 		];
+		$GLOBALS['wpdb']->row            = static function ( string $query ): ?array {
+			if ( str_contains( $query, '_bffrm_submissions' ) ) {
+				foreach ( $GLOBALS['wpdb']->inserts as $insert ) {
+					if ( 'wp_bffrm_submissions' === $insert[0] ) {
+						return [ 'id' => 77 ] + $insert[1];
+					}
+				}
+				return null;
+			}
+			return $GLOBALS['bffrm_test_form_row'];
+		};
 		$GLOBALS['wpdb']->var            = 1; // first hit in the rate-limit window
 		$GLOBALS['bffrm_test_options']   = [ 'bffrm_settings' => [ 'notification_email' => 'owner@example.test' ] ];
 		$GLOBALS['bffrm_test_filters']   = [];
 		$GLOBALS['bffrm_test_actions']   = [];
 		$GLOBALS['bffrm_test_did']       = [];
 		$GLOBALS['bffrm_test_mail']      = [];
+		$GLOBALS['bffrm_test_single_scheduled'] = [];
 		$GLOBALS['bffrm_test_logged_in'] = true; // past the spam fallback, which has its own tests
 	}
 
@@ -68,6 +84,24 @@ final class FieldActiveSubmissionTest extends TestCase {
 			return $r->getMessage();
 		}
 		self::fail( 'handle() did not redirect' );
+	}
+
+	/**
+	 * WPMAP-496: the notification is booked on WP-Cron, not sent by the
+	 * submission request. Assert exactly that, then run the booked event the
+	 * way cron would (do_action on its hook with its args) so the mail it
+	 * produces can be asserted.
+	 */
+	private static function run_scheduled_notification(): void {
+		self::assertSame( [], $GLOBALS['bffrm_test_mail'], 'nothing was mailed inside the submission request' );
+		self::assertCount( 1, $GLOBALS['bffrm_test_single_scheduled'], 'one event was booked' );
+		[ , $hook, $args ] = $GLOBALS['bffrm_test_single_scheduled'][0];
+		self::assertSame( Mailer::NOTIFY_HOOK, $hook );
+		self::assertSame( [ 9, 77 ], $args, 'only the form and submission IDs' );
+
+		$mailer = new Mailer( new Settings() );
+		$GLOBALS['bffrm_test_actions'][ $hook ][] = [ $mailer, 'notify_admin_scheduled' ];
+		do_action( $hook, ...$args );
 	}
 
 	/** Switch off the named fields through bffrm_field_active. */
@@ -116,7 +150,9 @@ final class FieldActiveSubmissionTest extends TestCase {
 		$this->assertSame( '{"reason":"support","email":"dana@example.test"}', self::stored_row()['payload_plaintext'], 'database' );
 		$this->assertSame( $expected, $seen['filter'], 'bffrm_submission_payload' );
 		$this->assertSame( [ 9, 77, $expected ], $seen['action'], 'bffrm_submission_created (webhook, encryption, confirmation)' );
+		self::run_scheduled_notification();
 		$this->assertCount( 1, $GLOBALS['bffrm_test_mail'] );
+		$this->assertSame( 'owner@example.test', $GLOBALS['bffrm_test_mail'][0]['to'] );
 		$this->assertStringNotContainsString( 'tampered', $GLOBALS['bffrm_test_mail'][0]['body'], 'notification' );
 		$this->assertStringNotContainsString( 'budget', $GLOBALS['bffrm_test_mail'][0]['body'] );
 		$this->assertStringContainsString( "reason: support\n", $GLOBALS['bffrm_test_mail'][0]['body'], 'control: an active field is mailed' );
@@ -132,6 +168,8 @@ final class FieldActiveSubmissionTest extends TestCase {
 		$this->assertNull( $row['email'] );
 		$this->assertNull( $row['email_hash'] );
 		$this->assertSame( '{"reason":"sales","budget":"10"}', $row['payload_plaintext'] );
+		self::run_scheduled_notification();
+		$this->assertCount( 1, $GLOBALS['bffrm_test_mail'], 'control: the notification did go out' );
 		$this->assertStringNotContainsString( 'hidden@example.test', implode( '', array_column( $GLOBALS['bffrm_test_mail'], 'body' ) ) );
 	}
 
@@ -176,7 +214,7 @@ final class FieldActiveSubmissionTest extends TestCase {
 	}
 
 	public function test_a_redirect_url_in_the_config_is_where_a_success_goes(): void {
-		$GLOBALS['wpdb']->row['config_json'] = (string) json_encode( self::CONFIG + [ 'redirect_url' => 'https://example.test/thanks/' ] );
+		$GLOBALS['bffrm_test_form_row']['config_json'] = (string) json_encode( self::CONFIG + [ 'redirect_url' => 'https://example.test/thanks/' ] );
 
 		$this->assertSame( 'https://example.test/thanks/', self::submit( [ 'reason' => 'sales', 'email' => 'dana@example.test', 'budget' => '1' ] ) );
 	}
@@ -188,7 +226,7 @@ final class FieldActiveSubmissionTest extends TestCase {
 	}
 
 	public function test_a_field_without_an_id_is_skipped_and_consent_is_recorded(): void {
-		$GLOBALS['wpdb']->row['config_json'] = (string) json_encode(
+		$GLOBALS['bffrm_test_form_row']['config_json'] = (string) json_encode(
 			[
 				'consent_text' => '<b>I agree</b> to be contacted.',
 				'fields'       => [ [ 'type' => 'text', 'label' => 'No id' ], [ 'id' => 'name', 'type' => 'text' ] ],

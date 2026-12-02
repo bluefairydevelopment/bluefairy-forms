@@ -10,9 +10,18 @@ declare(strict_types=1);
 namespace BlueFairy\Forms;
 
 /**
- * Sends email notifications synchronously via wp_mail().
+ * Sends email notifications via wp_mail().
+ *
+ * The submission request does not send: it books a WP-Cron event
+ * (NOTIFY_HOOK) and notify_admin_scheduled() sends from there (WPMAP-496).
  */
 class Mailer {
+
+	/**
+	 * WP-Cron hook that sends one submission's admin notification.
+	 * Arguments: form ID, submission ID.
+	 */
+	public const NOTIFY_HOOK = 'bffrm_notify_admin';
 
 	/**
 	 * The plugin settings (notification email).
@@ -28,6 +37,40 @@ class Mailer {
 	 */
 	public function __construct( Settings $settings ) {
 		$this->settings = $settings;
+	}
+
+	/**
+	 * WP-Cron callback for NOTIFY_HOOK: send the admin notification for a
+	 * stored submission (WPMAP-496).
+	 *
+	 * The original request's form, payload and in-memory state are gone by
+	 * the time cron runs, so everything is rebuilt from the database. The
+	 * payload goes through PayloadValue::for_display(), the one way to read a
+	 * stored submission that is still right when Forms Pro has encrypted it.
+	 *
+	 * @param int $form_id       The form's ID.
+	 * @param int $submission_id The stored submission's ID.
+	 */
+	public function notify_admin_scheduled( int $form_id, int $submission_id ): void {
+		$form       = ( new FormRepository() )->find( $form_id );
+		$submission = ( new SubmissionRepository() )->find( $submission_id );
+
+		// The form was deleted or the submission erased since the visitor
+		// submitted: nothing to notify about.
+		if ( null === $form || null === $submission ) {
+			return;
+		}
+
+		$payload = PayloadValue::for_display( $submission );
+
+		// Kept for an add-on written against the old contract, which read the
+		// payload from this global inside bffrm_notification_recipients.
+		$GLOBALS['bffrmp_current_payload'] = $payload;
+		try {
+			$this->notify_admin( $form, $payload, $submission_id );
+		} finally {
+			unset( $GLOBALS['bffrmp_current_payload'] );
+		}
 	}
 
 	/**
