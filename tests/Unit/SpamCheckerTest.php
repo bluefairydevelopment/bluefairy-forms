@@ -161,31 +161,6 @@ final class SpamCheckerTest extends TestCase
     }
 
     // ------------------------------------------------------------------ //
-    // No key → timetrap skipped (not spam)
-    // ------------------------------------------------------------------ //
-
-    public function test_empty_hmac_key_skips_timetrap(): void
-    {
-        $settings = $this->createMock(Settings::class);
-        $settings->method('get')->willReturnMap([
-            ['honeypot_enabled', true, true],
-            ['min_time_seconds', 3,    3],
-        ]);
-        $settings->method('get_ip_hmac_key')->willReturn('');
-
-        $checker   = new SpamChecker($settings);
-        $form_type = 'bffrm_1';
-
-        // Honeypot field empty, no timetrap token → should NOT be spam (key absent).
-        $pool  = ['website2','address_confirm','phone_verify','url_field','email_confirm2','contact_url','homepage_field','site_address'];
-        $index = (crc32($form_type) & 0x7FFFFFFF) % 8;
-        $field = $pool[$index];
-
-        $post = [$field => ''];
-        $this->assertFalse($checker->is_spam($post, $form_type, '127.0.0.1', ''));
-    }
-
-    // ------------------------------------------------------------------ //
     // Helper
     // ------------------------------------------------------------------ //
 

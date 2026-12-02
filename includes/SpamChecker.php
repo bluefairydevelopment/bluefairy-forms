@@ -225,16 +225,16 @@ class SpamChecker {
 	}
 
 	/**
-	 * The signed time token: base64(nonce|timestamp|hmac), or null without a key.
+	 * The signed time token: base64(nonce|timestamp|hmac).
 	 *
 	 * @param string   $form_type The form type, bffrm_{form_id}.
 	 * @param int|null $timestamp When the form was served; now when null.
 	 */
 	public function timetrap_token( string $form_type, ?int $timestamp = null ): ?string {
+		// WPMAP-471 made get_ip_hmac_key() always return a key (it generates
+		// and persists one on first need); WPMAP-494 removes the "no key
+		// yet" guard that was dead code once that landed.
 		$key = $this->settings->get_ip_hmac_key();
-		if ( '' === $key ) {
-			return null;
-		}
 
 		$nonce     = wp_create_nonce( 'bffrm_tt_' . $form_type );
 		$timestamp = $timestamp ?? time();
@@ -255,9 +255,6 @@ class SpamChecker {
 		}
 
 		$key = $this->settings->get_ip_hmac_key();
-		if ( '' === $key ) {
-			return ''; // Key not yet generated — skip.
-		}
 
 		$field = 'bffrm_tk_' . $form_type;
 		$token = isset( $post_data[ $field ] ) ? (string) $post_data[ $field ] : '';

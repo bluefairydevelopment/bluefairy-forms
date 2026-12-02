@@ -50,11 +50,10 @@ class GdprHandler {
 	 * @return array{data: array<int, array<string, mixed>>, done: bool}
 	 */
 	public function export_user_data( string $email_address, int $page = 1 ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the signature WordPress's privacy exporter calls.
+		// WPMAP-471 made get_ip_hmac_key() always return a key; WPMAP-494
+		// removes the plain-hash fallback that was dead code once that landed.
 		$settings   = new Settings();
-		$hmac_key   = $settings->get_ip_hmac_key();
-		$email_hash = '' !== $hmac_key
-			? hash_hmac( 'sha256', strtolower( trim( $email_address ) ), $hmac_key )
-			: hash( 'sha256', strtolower( trim( $email_address ) ) );
+		$email_hash = hash_hmac( 'sha256', strtolower( trim( $email_address ) ), $settings->get_ip_hmac_key() );
 
 		$repo        = new SubmissionRepository();
 		$submissions = $repo->find_by_email_hash( $email_hash );
@@ -108,11 +107,10 @@ class GdprHandler {
 	 * @return array{items_removed: int, items_retained: int, messages: string[], done: bool}
 	 */
 	public function erase_user_data( string $email_address, int $page = 1 ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the signature WordPress's privacy eraser calls.
+		// WPMAP-471 made get_ip_hmac_key() always return a key; WPMAP-494
+		// removes the plain-hash fallback that was dead code once that landed.
 		$settings   = new Settings();
-		$hmac_key   = $settings->get_ip_hmac_key();
-		$email_hash = '' !== $hmac_key
-			? hash_hmac( 'sha256', strtolower( trim( $email_address ) ), $hmac_key )
-			: hash( 'sha256', strtolower( trim( $email_address ) ) );
+		$email_hash = hash_hmac( 'sha256', strtolower( trim( $email_address ) ), $settings->get_ip_hmac_key() );
 
 		$repo    = new SubmissionRepository();
 		$removed = $repo->erase_by_email_hash( $email_hash );

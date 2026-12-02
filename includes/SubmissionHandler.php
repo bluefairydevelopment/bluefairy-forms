@@ -132,19 +132,16 @@ class SubmissionHandler {
 		$ip    = ClientIp::current( $this->settings );
 		$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( (string) $_POST['email'] ) ) : '';
 
+		// WPMAP-471 made get_ip_hmac_key() always return a key (it generates
+		// and persists one on first need); WPMAP-494 removes the plain-hash
+		// fallback that was dead code once that landed.
 		$hmac_key = $this->settings->get_ip_hmac_key();
-		$ip_hash  = '' !== $hmac_key
-			? hash_hmac( 'sha256', $ip, $hmac_key )
-			: hash( 'sha256', $ip );
+		$ip_hash  = hash_hmac( 'sha256', $ip, $hmac_key );
 
 		$ua      = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_USER_AGENT'] ) ) : '';
-		$ua_hash = '' !== $hmac_key
-			? hash_hmac( 'sha256', $ua, $hmac_key )
-			: hash( 'sha256', $ua );
+		$ua_hash = hash_hmac( 'sha256', $ua, $hmac_key );
 
-		$email_hash = ( '' !== $email && '' !== $hmac_key )
-			? hash_hmac( 'sha256', strtolower( $email ), $hmac_key )
-			: null;
+		$email_hash = '' !== $email ? hash_hmac( 'sha256', strtolower( $email ), $hmac_key ) : null;
 
 		// ------------------------------------------------------------------ //
 		// Rate limiting (M3 — atomic DB-backed).
