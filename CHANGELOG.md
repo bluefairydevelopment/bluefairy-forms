@@ -66,6 +66,19 @@
   the literal text `Array`, accepted as a real answer (a required field passed
   validation with it). A non-scalar value is now treated as not posted, for the
   form fields, the `email` address and the nonce, as Forms Pro already does.
+- **Rendering and list-table nitpicks (WPMAP-484: L1, L2, L6).** A form that
+  Pro's scheduler or submission limit replaced with a "closed" message
+  returned before `PageCache::bypass()` ran, so a page cache could keep serving
+  that message after the form opened; the bypass now runs first, on every
+  render path. The two admin list tables declared sortable columns that did
+  nothing; the Forms table (ID, Title, Status, Created) and the Submissions
+  table (ID, Submitted At) now sort, with `orderby` checked against the
+  table's own sortable columns and `order` against ASC/DESC, falling back to
+  the old default order (new `$orderby`/`$order` arguments on
+  `FormRepository::all()` and `SubmissionRepository::recent()`, defaulting to
+  the old order). `Renderer::render_field()` no longer escapes a label and
+  placeholder a second time or computes two unused textarea variables; the
+  output is unchanged. (Pro's L9 and L13 are a separate change in Forms Pro.)
 - **Uninstall left the legacy `bffrm_tok_*` transient rows behind (WPMAP-479).**
   Before this release the token endpoint's rate limit wrote one transient per
   client per minute (WPMAP-453 moved it to the object cache). Those names are

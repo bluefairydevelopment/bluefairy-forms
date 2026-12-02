@@ -34,6 +34,8 @@ final class ListTablesTest extends TestCase
     protected function tearDown(): void
     {
         unset($GLOBALS['bffrm_test_pagenum']);
+        $_GET = [];
+        $_GET = [];
     }
 
     private static function sortable(object $table): array
@@ -187,5 +189,71 @@ final class ListTablesTest extends TestCase
 
         $this->assertSame([0, 'NOT-EXITED WP_List_Table'], [$status, $output], 'loaded, with WP_List_Table from ABSPATH/wp-admin/includes/');
         bffrm_probe_keep($json);
+    }
+
+    // ------------------------------------------------------------------ //
+    // WPMAP-484 (L6): the sortable headers sort
+    // ------------------------------------------------------------------ //
+
+    /** @return array<string, array{0: string, 1: string, 2: string}> */
+    public static function forms_sorting(): array
+    {
+        return [
+            'created, ascending'            => ['created_at', 'asc', 'ORDER BY `created_at` ASC LIMIT'],
+            'id, upper-case direction'      => ['id', 'DESC', 'ORDER BY `id` DESC LIMIT'],
+            'title, no direction: DESC'     => ['title', '', 'ORDER BY `title` DESC LIMIT'],
+            'unlisted column: default'      => ['slug', 'asc', 'ORDER BY `id` ASC LIMIT'],
+            'injection: default column'     => ['id; SELECT SLEEP(9)', 'asc', 'ORDER BY `id` ASC LIMIT'],
+            'bad direction: DESC'           => ['created_at', 'sideways', 'ORDER BY `created_at` DESC LIMIT'],
+            'nothing sent: the old default' => ['', '', 'ORDER BY `id` DESC LIMIT'],
+        ];
+    }
+
+    #[DataProvider('forms_sorting')]
+    public function test_the_forms_table_sorts_by_a_sortable_header_only(string $orderby, string $order, string $expected): void
+    {
+        $_GET = ['orderby' => $orderby, 'order' => $order];
+
+        (new FormsListTable(new FormRepository()))->prepare_items();
+
+        $this->assertStringContainsString($expected, $this->db->queries[0]);
+    }
+
+    /** @return array<string, array{0: string, 1: string, 2: string}> */
+    public static function submissions_sorting(): array
+    {
+        return [
+            'id, ascending'                 => ['id', 'asc', 'ORDER BY s.id ASC LIMIT'],
+            'submitted, ascending'          => ['submitted_at', 'ASC', 'ORDER BY s.submitted_at ASC LIMIT'],
+            'unlisted column: default'      => ['email', 'asc', 'ORDER BY s.submitted_at ASC LIMIT'],
+            'injection: default column'     => ['id; SELECT SLEEP(9)', 'desc', 'ORDER BY s.submitted_at DESC LIMIT'],
+            'bad direction: DESC'           => ['id', 'sideways', 'ORDER BY s.id DESC LIMIT'],
+            'nothing sent: the old default' => ['', '', 'ORDER BY s.submitted_at DESC LIMIT'],
+        ];
+    }
+
+    #[DataProvider('submissions_sorting')]
+    public function test_the_submissions_table_sorts_by_a_sortable_header_only(string $orderby, string $order, string $expected): void
+    {
+        $_GET = ['orderby' => $orderby, 'order' => $order];
+
+        (new SubmissionsListTable(new SubmissionRepository()))->prepare_items();
+        $all = $this->db->queries[0];
+        $this->db->queries = [];
+        (new SubmissionsListTable(new SubmissionRepository(), 5))->prepare_items();
+
+        $this->assertStringContainsString($expected, $all, 'all forms');
+        $this->assertStringContainsString($expected, $this->db->queries[0], 'one form');
+    }
+
+    public function test_other_callers_of_the_repositories_keep_the_old_order(): void
+    {
+        (new FormRepository())->all();
+        (new SubmissionRepository())->recent();
+        (new SubmissionRepository())->recent(10, 0, 3);
+
+        $this->assertStringContainsString('ORDER BY `id` DESC LIMIT 200', $this->db->queries[0]);
+        $this->assertStringContainsString('ORDER BY s.submitted_at DESC LIMIT 200', $this->db->queries[1]);
+        $this->assertStringContainsString('ORDER BY s.submitted_at DESC LIMIT 10', $this->db->queries[2]);
     }
 }

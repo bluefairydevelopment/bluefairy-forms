@@ -68,6 +68,16 @@ final class RendererFormTest extends TestCase {
 		$this->assertSame( [], $GLOBALS['bffrm_test_scripts'], 'no token script for a replaced form' );
 	}
 
+	/** WPMAP-484 (L2): a closed message must not be page-cached past the form opening. */
+	public function test_a_replaced_form_is_still_marked_uncacheable(): void {
+		$this->assertFalse( defined( 'DONOTCACHEPAGE' ), 'control: not yet marked' );
+		$GLOBALS['bffrm_test_filters']['bffrm_before_render_form'][] = static fn (): string => 'closed';
+
+		$this->assertSame( 'closed', self::render( [ 'fields' => [] ] ) );
+
+		$this->assertTrue( defined( 'DONOTCACHEPAGE' ) && DONOTCACHEPAGE );
+	}
+
 	public function test_without_an_add_on_the_wrapper_is_exactly_as_before(): void {
 		$html = self::render( [ 'fields' => [ [ 'id' => 'name', 'type' => 'text', 'label' => 'Name' ], [ 'id' => 'msg', 'type' => 'textarea', 'label' => 'Message' ] ] ] );
 

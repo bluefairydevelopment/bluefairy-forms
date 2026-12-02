@@ -132,16 +132,24 @@ class FormRepository {
 	 * A deleted form keeps its row, so its submissions still have a form, but
 	 * it is out of service and no longer listed.
 	 *
-	 * @param int $limit  Rows to return.
-	 * @param int $offset Rows to skip.
+	 * @param int    $limit  Rows to return.
+	 * @param int    $offset Rows to skip.
+	 * @param string $orderby Column to sort by: id, title, status or created_at (anything else: id).
+	 * @param string $order ASC or DESC (anything else: DESC).
 	 * @return array<int, array<string, mixed>>
 	 */
-	public function all( int $limit = 200, int $offset = 0 ): array {
+	public function all( int $limit = 200, int $offset = 0, string $orderby = 'id', string $order = 'DESC' ): array {
 		global $wpdb;
+
+		// WPMAP-484: the column and direction are interpolated, not bound (a
+		// placeholder would quote them as string literals), so they are
+		// resolved against fixed lists here; anything else is the default.
+		$orderby = in_array( $orderby, [ 'id', 'title', 'status', 'created_at' ], true ) ? $orderby : 'id';
+		$order   = 'ASC' === strtoupper( $order ) ? 'ASC' : 'DESC';
 
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
-				"SELECT `id`, `slug`, `title`, `status`, `created_at`, `updated_at` FROM `{$this->table}` WHERE `status` <> 'deleted' ORDER BY `id` DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT `id`, `slug`, `title`, `status`, `created_at`, `updated_at` FROM `{$this->table}` WHERE `status` <> 'deleted' ORDER BY `{$orderby}` {$order} LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$limit,
 				$offset
 			),

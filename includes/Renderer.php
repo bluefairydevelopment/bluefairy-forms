@@ -65,15 +65,18 @@ class Renderer {
 			return '';
 		}
 
+		// WPMAP-152: never page-cache a response carrying a form's tokens,
+		// and refresh them on load where a cache serves the page anyway.
+		// WPMAP-484: first, so a closed/not-yet-open message from the filter
+		// below is uncacheable too, and not served after the form opens.
+		PageCache::bypass();
+
 		// Allow Pro to replace the form with a scheduling/limit message.
 		$pre_html = apply_filters( 'bffrm_before_render_form', '', $form_id, $config );
 		if ( '' !== $pre_html ) {
 			return $pre_html;
 		}
 
-		// WPMAP-152: never page-cache a response carrying a form's tokens,
-		// and refresh them on load where a cache serves the page anyway.
-		PageCache::bypass();
 		if ( ! \wp_doing_ajax() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
 			wp_enqueue_script(
 				'bffrm-form-tokens',
@@ -216,12 +219,12 @@ class Renderer {
 
 		echo '<div' . self::attributes_html( is_array( $attributes ) ? $attributes : [] ) . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- attributes_html() escapes every name and value
 		if ( 'radio' === $type ) {
-			echo '<label id="' . esc_attr( 'bffrm_label_' . $form_id . '_' . $id ) . '">' . esc_html( $label );
+			echo '<label id="' . esc_attr( 'bffrm_label_' . $form_id . '_' . $id ) . '">' . $label; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $label/$placeholder are escaped where assigned
 		} elseif ( 'checkbox' === $type ) {
 			// The box's own label (below) names it; this one is only seen.
-			echo '<label aria-hidden="true">' . esc_html( $label );
+			echo '<label aria-hidden="true">' . $label; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $label/$placeholder are escaped where assigned
 		} else {
-			echo '<label for="' . esc_attr( $field_id ) . '">' . esc_html( $label );
+			echo '<label for="' . esc_attr( $field_id ) . '">' . $label; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $label/$placeholder are escaped where assigned
 		}
 		if ( $required ) {
 			echo '<span class="bffrm-required" aria-hidden="true"> *</span>';
@@ -229,12 +232,10 @@ class Renderer {
 		echo '</label>';
 
 		if ( 'textarea' === $type ) {
-			$minlength = isset( $field['minlength'] ) ? ' minlength="' . (int) $field['minlength'] . '"' : '';
-			$maxlength = isset( $field['maxlength'] ) ? ' maxlength="' . (int) $field['maxlength'] . '"' : '';
 			echo '<textarea'
 				. ' id="' . esc_attr( $field_id ) . '"'
 				. ' name="' . esc_attr( $id ) . '"'
-				. ' placeholder="' . esc_attr( $placeholder ) . '"'
+				. ' placeholder="' . $placeholder . '"' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $label/$placeholder are escaped where assigned
 				. ( $required ? ' required aria-required="true"' : '' )
 				. ( isset( $field['minlength'] ) ? ' minlength="' . (int) $field['minlength'] . '"' : '' )
 				. ( isset( $field['maxlength'] ) ? ' maxlength="' . (int) $field['maxlength'] . '"' : '' )
@@ -260,7 +261,7 @@ class Renderer {
 			echo '<label class="bffrm-checkbox-label">';
 			echo '<input type="checkbox" id="' . esc_attr( $field_id ) . '" name="' . esc_attr( $id ) . '" value="1"'
 				. ( $required ? ' required aria-required="true"' : '' ) . '>';
-			echo ' ' . esc_html( $label );
+			echo ' ' . $label; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $label/$placeholder are escaped where assigned
 			echo '</label>';
 		} elseif ( 'file' === $type ) {
 			$accept = ! empty( $field['accept'] ) ? ' accept="' . esc_attr( (string) $field['accept'] ) . '"' : '';
@@ -271,7 +272,7 @@ class Renderer {
 			$attrs  = ' id="' . esc_attr( $field_id ) . '"';
 			$attrs .= ' type="' . esc_attr( $type ) . '"';
 			$attrs .= ' name="' . esc_attr( $id ) . '"';
-			$attrs .= ' placeholder="' . esc_attr( $placeholder ) . '"';
+			$attrs .= ' placeholder="' . $placeholder . '"';
 			if ( isset( $field['pattern'] ) ) {
 				$attrs .= ' pattern="' . esc_attr( (string) $field['pattern'] ) . '"';
 			}
