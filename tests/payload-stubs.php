@@ -85,6 +85,11 @@ final class BFFRM_Test_Wpdb
             $key = $m[1] . '|' . $m[2] . '|' . $m[3];
             return $this->rate_counts[$key] ?? 0;
         }
+        if (preg_match('/SELECT `id` FROM `wp_bffrm_forms` WHERE `id` = /', $query)) {
+            // Mirrors get_row()'s convention: $GLOBALS['bffrm_test_rows'] decides
+            // whether a form is "found", not the id in the query text.
+            return $GLOBALS['bffrm_test_rows'][0]['id'] ?? null;
+        }
         return 0;
     }
 

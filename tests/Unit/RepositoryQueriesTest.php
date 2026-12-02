@@ -47,7 +47,7 @@ final class RepositoryQueriesTest extends TestCase
         $this->db->row = ['id' => '3', 'slug' => 'contact'];
 
         $this->assertSame(['id' => '3', 'slug' => 'contact'], (new FormRepository())->find_by_slug('contact'));
-        $this->assertSame(["SELECT * FROM `wp_bffrm_forms` WHERE `slug` = 'contact' AND `status` = 'active' LIMIT 1"], $this->db->queries);
+        $this->assertSame(["SELECT `id` FROM `wp_bffrm_forms` WHERE `slug` = 'contact' AND `status` = 'active' LIMIT 1"], $this->db->queries);
 
         $this->db->row = null;
         $this->assertNull((new FormRepository())->find_by_slug('gone'));

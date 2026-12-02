@@ -85,7 +85,7 @@ final class TokenEndpoint {
 			return self::no_store( new \WP_REST_Response( [ 'code' => 'rate_limited' ], 429 ) );
 		}
 
-		if ( null === ( new FormRepository() )->find( $form_id ) ) {
+		if ( ! ( new FormRepository() )->exists( $form_id ) ) {
 			return self::no_store( new \WP_REST_Response( [ 'code' => 'not_found' ], 404 ) );
 		}
 
