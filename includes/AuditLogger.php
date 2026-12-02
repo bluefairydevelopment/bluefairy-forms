@@ -15,6 +15,21 @@ namespace BlueFairy\Forms;
 class AuditLogger {
 
 	/**
+	 * Object-cache group for the flood cap's counters (WPMAP-465).
+	 */
+	public const AUDIT_CAP_CACHE_GROUP = 'bffrm_audit_cap';
+
+	/**
+	 * Most flood-shaped rejections audited per (ip_hash, form_id) per window.
+	 */
+	public const AUDIT_CAP_MAX = 20;
+
+	/**
+	 * Length of the cap's window, in seconds.
+	 */
+	public const AUDIT_CAP_WINDOW = 600;
+
+	/**
 	 * The audit-log table, with this site's prefix.
 	 *
 	 * @var string
@@ -27,6 +42,26 @@ class AuditLogger {
 	public function __construct() {
 		global $wpdb;
 		$this->table = $wpdb->prefix . 'bffrm_audit_log';
+	}
+
+	/**
+	 * Count one flood-shaped rejection for this (ip_hash, form_id) and say
+	 * whether it is past the cap, so the caller skips the audit INSERT
+	 * (WPMAP-465). The counter keeps counting past the cap. Fixed 10-minute
+	 * windows: the key carries the window number, so a continuous flood is
+	 * audited again at the next window rather than never. Without a
+	 * persistent object cache the counter does not survive the request, so
+	 * nothing is ever capped and every rejection is audited, as before.
+	 *
+	 * @param string $ip_hash The HMAC of the client address.
+	 * @param int    $form_id Form posted to, or 0.
+	 */
+	public static function over_flood_cap( string $ip_hash, int $form_id ): bool {
+		$key   = substr( $ip_hash, 0, 32 ) . '_' . $form_id . '_' . (int) floor( time() / self::AUDIT_CAP_WINDOW );
+		$count = (int) wp_cache_get( $key, self::AUDIT_CAP_CACHE_GROUP ) + 1;
+		wp_cache_set( $key, $count, self::AUDIT_CAP_CACHE_GROUP, self::AUDIT_CAP_WINDOW );
+
+		return $count > self::AUDIT_CAP_MAX;
 	}
 
 	/**

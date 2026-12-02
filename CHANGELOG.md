@@ -45,6 +45,15 @@
   starter config.
 
 ### Fixed
+- **A spam flood wrote one audit row per rejected post (WPMAP-465).**
+  The rate limiter stopped a flooding address from being processed, but
+  `SubmissionHandler::reject()` still inserted a `submission.rejected` row
+  for every blocked attempt. The `rate_limit`, `spam` and `expired`
+  rejections are now audited at most 20 times per (address, form) per
+  10-minute window, counted in the object cache; the visitor is still
+  refused every time, and every other rejection code is audited as before.
+  Without a persistent object cache the counter does not outlive the
+  request, so nothing is capped there.
 - **A submission is validated and processed by several independent
   classes across this plugin and Forms Pro, each reading the same form's
   config_json — 4-6 times a request (WPMAP-464).** Added

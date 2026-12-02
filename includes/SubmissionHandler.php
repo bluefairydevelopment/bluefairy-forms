@@ -60,21 +60,29 @@ class SubmissionHandler {
 	 * @param int                   $form_id Form posted to, or 0.
 	 * @param string                $url     Where to send the visitor.
 	 * @param array<string, string> $extra   More non-personal context (a field id).
+	 * @param string                $ip_hash HMAC of the client address, when known. WPMAP-465: with it,
+	 *                                       the flood-shaped codes (rate_limit, spam, expired) are audited
+	 *                                       at most AuditLogger::AUDIT_CAP_MAX times per (ip_hash, form_id)
+	 *                                       per window; the redirect below is never skipped.
 	 */
-	protected function reject( string $code, string $reason, int $form_id, string $url, array $extra = [] ): never {
-		( new AuditLogger() )->log(
-			'submission.rejected',
-			array_merge(
-				[
-					'form_id' => $form_id,
-					'reason'  => $reason,
-				],
-				$extra
-			),
-			null,
-			'form',
-			$form_id > 0 ? $form_id : null
-		);
+	protected function reject( string $code, string $reason, int $form_id, string $url, array $extra = [], string $ip_hash = '' ): never {
+		$flood_shaped = in_array( $code, [ 'rate_limit', 'spam', 'expired' ], true );
+
+		if ( ! $flood_shaped || '' === $ip_hash || ! AuditLogger::over_flood_cap( $ip_hash, $form_id ) ) {
+			( new AuditLogger() )->log(
+				'submission.rejected',
+				array_merge(
+					[
+						'form_id' => $form_id,
+						'reason'  => $reason,
+					],
+					$extra
+				),
+				null,
+				'form',
+				$form_id > 0 ? $form_id : null
+			);
+		}
 
 		wp_safe_redirect( add_query_arg( 'bffrm_error', $code, $url ) );
 		exit;
@@ -150,7 +158,7 @@ class SubmissionHandler {
 		$rate_limiter = new RateLimiter( $max_hits );
 
 		if ( $rate_limiter->is_limited( $ip_hash, $form_id ) ) {
-			$this->reject( 'rate_limit', 'rate_limit', $form_id, $safe_referer );
+			$this->reject( 'rate_limit', 'rate_limit', $form_id, $safe_referer, [], $ip_hash );
 		}
 
 		// ------------------------------------------------------------------ //
@@ -164,10 +172,10 @@ class SubmissionHandler {
 			// Not spam: the page was loaded more than a day ago (a page cache
 			// serves the token it cached). The visitor is told to send again;
 			// the reloaded form is fresh (Renderer marks it uncacheable).
-			$this->reject( 'expired', $spam_reason, $form_id, $safe_referer );
+			$this->reject( 'expired', $spam_reason, $form_id, $safe_referer, [], $ip_hash );
 		}
 		if ( '' !== $spam_reason ) {
-			$this->reject( 'spam', $spam_reason, $form_id, $safe_referer );
+			$this->reject( 'spam', $spam_reason, $form_id, $safe_referer, [], $ip_hash );
 		}
 
 		// ------------------------------------------------------------------ //
