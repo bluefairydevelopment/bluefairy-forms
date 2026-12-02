@@ -31,6 +31,7 @@ final class FieldActiveSubmissionTest extends TestCase {
 		$GLOBALS['wpdb']                 = new \BFFRM_Coverage_Wpdb();
 		$GLOBALS['wpdb']->insert_id      = 77;
 		$GLOBALS['bffrm_test_cache']     = []; // WPMAP-453: FormRepository::find() is now cached across requests.
+		\BlueFairy\Forms\FormConfig::reset(); // WPMAP-464: config_json is decoded once per form id per request.
 		$GLOBALS['wpdb']->row            = [
 			'id'          => 9,
 			'title'       => 'Contact',

@@ -45,6 +45,13 @@
   starter config.
 
 ### Fixed
+- **A submission is validated and processed by several independent
+  classes across this plugin and Forms Pro, each reading the same form's
+  config_json — 4-6 times a request (WPMAP-464).** Added
+  `FormConfig::decode()`, a per-request cache by form id; `SubmissionHandler`
+  and Forms Pro's `FormScheduler`, `SubmissionLimiter`, `CaptchaVerifier`,
+  `ConditionalLogic`, `WebhookDispatcher`, `ConfirmationMailer` and
+  `NotificationRouter` now share one decode instead of six.
 - **The audit-log prune never drained a backlog past 1,000 rows a day
   (WPMAP-457).** Every rejected submission inserts an audit row, so a bot
   flood can put a form well past that volume in a day; the daily cron
