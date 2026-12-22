@@ -278,7 +278,7 @@ class SubmissionHandler {
 				'email'                 => '' !== $email ? $email : null,
 				'email_hash'            => $email_hash,
 				'ip_hash'               => $ip_hash,
-				'user_agent_hash'       => '' !== $ua_hash ? $ua_hash : null,
+				'user_agent_hash'       => $ua_hash,
 				'user_id'               => is_user_logged_in() ? get_current_user_id() : null,
 				'status'                => 'new',
 				'payload_plaintext'     => ! empty( $payload ) ? wp_json_encode( $payload ) : null,

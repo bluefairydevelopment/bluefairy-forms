@@ -17,8 +17,8 @@ class GdprHandler {
 	/**
 	 * Register the data exporter.
 	 *
-	 * @param array<int, array<string, mixed>> $exporters The exporters registered so far.
-	 * @return array<int, array<string, mixed>>
+	 * @param array<int|string, array<string, mixed>> $exporters The exporters registered so far, keyed by exporter id.
+	 * @return array<int|string, array<string, mixed>>
 	 */
 	public function register_exporter( array $exporters ): array {
 		$exporters['bffrm_submissions'] = [
@@ -31,8 +31,8 @@ class GdprHandler {
 	/**
 	 * Register the data eraser.
 	 *
-	 * @param array<int, array<string, mixed>> $erasers The erasers registered so far.
-	 * @return array<int, array<string, mixed>>
+	 * @param array<int|string, array<string, mixed>> $erasers The erasers registered so far, keyed by eraser id.
+	 * @return array<int|string, array<string, mixed>>
 	 */
 	public function register_eraser( array $erasers ): array {
 		$erasers['bffrm_submissions'] = [

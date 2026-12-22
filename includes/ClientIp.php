@@ -66,7 +66,7 @@ final class ClientIp {
 	 */
 	public static function current( Settings $settings ): string {
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- read as data, every value is validated with filter_var() below.
-		$server = is_array( $_SERVER ) ? $_SERVER : [];
+		$server = $_SERVER;
 
 		/**
 		 * Cloudflare's ranges, as filtered.
