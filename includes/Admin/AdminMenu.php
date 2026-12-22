@@ -178,7 +178,10 @@ class AdminMenu {
 			return;
 		}
 
-		wp_register_script( 'bffrm-antispam-notice', '', [], BFFRM_VERSION, true );
+		// A false src is WordPress's documented form for a handle that only
+		// carries inline script; WP_Scripts::do_item() prints the inline body
+		// for any falsy src, so this is the same output as the '' it replaces.
+		wp_register_script( 'bffrm-antispam-notice', false, [], BFFRM_VERSION, true );
 		wp_enqueue_script( 'bffrm-antispam-notice' );
 		wp_add_inline_script(
 			'bffrm-antispam-notice',
